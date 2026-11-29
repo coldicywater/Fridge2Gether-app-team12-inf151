@@ -5,7 +5,8 @@ struct ProfileSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var confirmLeave = false
+    /// The fridge whose trash button was tapped, waiting for confirmation.
+    @State private var leaving: Fridge?
     @State private var joinCode = ""
     @State private var busy = false
     @State private var fridgeError: String?
@@ -93,12 +94,6 @@ struct ProfileSheet: View {
                     .buttonStyle(SecondaryButtonStyle())
                     #endif
 
-                    Button("Leave this fridge") { confirmLeave = true }
-                        .font(AppFont.rounded(13, .black))
-                        .foregroundStyle(Palette.danger)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 8)
-
                     Button("Delete my account and data") { confirmDelete = true }
                         .font(AppFont.rounded(12, .bold))
                         .foregroundStyle(Palette.muted)
@@ -120,15 +115,19 @@ struct ProfileSheet: View {
         .task { await store.loadMyFridges() }
         .guideHost(.profile)
         .disabled(busy)
-        .confirmationDialog("Leave this fridge?", isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button("Leave", role: .destructive) {
-                dismiss()
-                Task { await store.leaveFridge() }
+        .confirmationDialog(
+            leavingTitle,
+            isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
+            titleVisibility: .visible,
+            presenting: leaving
+        ) { item in
+            Button(isShared(item) ? "Leave" : "Delete", role: .destructive) {
+                let isLast = store.fridgeIds.count <= 1
+                if isLast { dismiss() }
+                Task { await store.leaveFridge(item.id) }
             }
-        } message: {
-            Text(store.fridgeIds.count > 1
-                 ? "Your food in this fridge stays with your roommates. You'll switch to your other fridge."
-                 : "This is your only fridge. You'll need to start or join a fridge again afterwards.")
+        } message: { item in
+            Text(leavingMessage(item))
         }
         .fullScreenCover(isPresented: $previewOnboarding) {
             OnboardingView(onPreviewClose: { previewOnboarding = false })
@@ -149,30 +148,41 @@ struct ProfileSheet: View {
             FieldLabel(text: "Your fridges")
             ForEach(store.myFridges, id: \.id) { item in
                 let isCurrent = item.id == store.currentFridgeId
-                Button {
-                    guard !isCurrent else { return }
-                    Task { await store.switchFridge(to: item.id) }
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "refrigerator")
-                            .font(.system(size: 15, weight: .semibold))
-                            .frame(width: 30, height: 30)
-                            .background(Circle().fill(Palette.fridgeBlue))
-                        Text(item.displayName(for: store.uid))
-                            .font(AppFont.rounded(14, .heavy))
-                            .lineLimit(1)
-                        Spacer()
-                        if isCurrent {
-                            Text("Open").font(AppFont.rounded(11, .black)).foregroundStyle(Palette.activeGreen)
+                // Green = the fridge on screen. Tap a row to switch; trash to leave or delete it.
+                HStack(spacing: 0) {
+                    Button {
+                        guard !isCurrent else { return }
+                        Task { await store.switchFridge(to: item.id) }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "refrigerator")
+                                .font(.system(size: 15, weight: .semibold))
+                                .frame(width: 30, height: 30)
+                                .background(Circle().fill(Palette.fridgeBlue))
+                            Text(item.displayName(for: store.uid))
+                                .font(AppFont.rounded(14, .heavy))
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
                         }
+                        .padding(.leading, 10)
+                        .frame(minHeight: 46)
+                        .contentShape(Rectangle())
                     }
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 46)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(isCurrent ? Palette.mint : .white))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(isCurrent ? Color(hex: 0x3D896D) : Palette.lightBorder, lineWidth: 1.5))
+                    .buttonStyle(.plain)
+
+                    Button { leaving = item } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Palette.danger)
+                            .frame(width: 44, height: 46)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isShared(item) ? "Leave this fridge" : "Delete this fridge")
                 }
-                .buttonStyle(.plain)
+                .foregroundStyle(Palette.ink)
+                .background(RoundedRectangle(cornerRadius: 12).fill(isCurrent ? Palette.mint : .white))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(isCurrent ? Color(hex: 0x3D896D) : Palette.lightBorder, lineWidth: 1.5))
             }
 
             HStack(spacing: 8) {
@@ -200,6 +210,26 @@ struct ProfileSheet: View {
                     .foregroundStyle(Palette.danger)
             }
         }
+    }
+
+    private func isShared(_ item: Fridge) -> Bool {
+        item.memberIds.contains { $0 != store.uid }
+    }
+
+    private var leavingTitle: String {
+        guard let leaving else { return "" }
+        return isShared(leaving) ? "Leave this fridge?" : "Delete this fridge?"
+    }
+
+    private func leavingMessage(_ item: Fridge) -> String {
+        let others = item.memberIds.filter { $0 != store.uid }.map { item.memberNames[$0] ?? "Roommate" }
+        var text = others.isEmpty
+            ? "Its food will be gone. This can't be undone."
+            : "\(ListFormatter.localizedString(byJoining: others)) will keep the fridge and its food."
+        if store.fridgeIds.count <= 1 {
+            text += " It's your only fridge, so you'll start or join a new one next."
+        }
+        return text
     }
 
     private func join() {

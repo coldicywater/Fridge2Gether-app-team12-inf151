@@ -206,11 +206,16 @@ final class AppStore {
 
     /// Leaves only the fridge on screen. If I have other fridges I land in the next one;
     /// my profile is kept either way (it used to be deleted, which sent people back to sign-up).
-    func leaveFridge() async {
-        let leavingId = currentFridgeId
+    /// Leaves any of my fridges (the trash button in the profile). Defaults to the one on screen.
+    /// Roommates keep the fridge and its food. If it was just me, it's gone from my list.
+    func leaveFridge(_ fridgeId: String? = nil) async {
+        let leavingId = fridgeId ?? currentFridgeId
         guard !leavingId.isEmpty else { return }
+        let members = myFridges.first(where: { $0.id == leavingId })?.memberIds
+            ?? (leavingId == currentFridgeId ? fridge?.memberIds : nil) ?? []
+        let hasRoommates = members.contains { $0 != uid }
         // Sent before leaving: once I'm not a member I can't write to the chat.
-        if !roommates.isEmpty { post(message(.event, "\(userName) left the fridge."), to: leavingId) }
+        if hasRoommates { post(message(.event, "\(userName) left the fridge."), to: leavingId) }
         do {
             try await db.collection("fridges").document(leavingId).updateData([
                 "memberIds": FieldValue.arrayRemove([uid]),
@@ -222,7 +227,10 @@ final class AppStore {
         }
         fridgeIds.removeAll { $0 == leavingId }
         myFridges.removeAll { $0.id == leavingId }
-        if let next = fridgeIds.first {
+        if leavingId != currentFridgeId {
+            // Left a fridge that wasn't on screen: stay where I am.
+            do { try await persistUser() } catch { report(error) }
+        } else if let next = fridgeIds.first {
             attach(fridgeId: next)
             do { try await persistUser() } catch { report(error) }
         } else {
