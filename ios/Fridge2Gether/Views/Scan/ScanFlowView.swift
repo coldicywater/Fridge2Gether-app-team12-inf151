@@ -90,11 +90,6 @@ struct ScanFlowView: View {
                     Spacer()
                 }
                 Spacer()
-                Label("Get all your groceries in the photo. Tap to focus.", systemImage: "sparkles")
-                    .font(AppFont.rounded(14, .heavy))
-                    .foregroundStyle(.white)
-                    .shadow(radius: 4)
-                    .padding(.bottom, 28)
                 HStack {
                     PhotosPicker(selection: $pickerItem, matching: .images) {
                         Image(systemName: "photo.on.rectangle")
