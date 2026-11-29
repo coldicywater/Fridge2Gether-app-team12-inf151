@@ -14,7 +14,7 @@ struct OnboardingView: View {
     @State private var errorText: String?
     @FocusState private var focused: Bool
 
-    /// Set when the profile's "Preview welcome screens" opens this (Debug builds only).
+    /// Set by the Xcode canvas preview at the bottom of this file.
     /// The whole flow can be clicked through, but nothing is saved and no fridge is created.
     var onPreviewClose: (() -> Void)? = nil
     private var isPreview: Bool { onPreviewClose != nil }

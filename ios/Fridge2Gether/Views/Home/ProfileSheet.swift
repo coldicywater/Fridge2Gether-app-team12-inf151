@@ -12,7 +12,6 @@ struct ProfileSheet: View {
     @State private var fridgeError: String?
     @State private var confirmDelete = false
     @State private var deleteError: String?
-    @State private var previewOnboarding = false
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -83,17 +82,6 @@ struct ProfileSheet: View {
                     }
                     .buttonStyle(SecondaryButtonStyle(fill: Palette.mint))
 
-                    #if DEBUG
-                    // Only in builds run from Xcode, not TestFlight: look at the new-user screens again.
-                    Button {
-                        save()
-                        previewOnboarding = true
-                    } label: {
-                        Label("Preview welcome screens", systemImage: "sparkles")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                    #endif
-
                     Button("Delete my account and data") { confirmDelete = true }
                         .font(AppFont.rounded(12, .bold))
                         .foregroundStyle(Palette.muted)
@@ -128,9 +116,6 @@ struct ProfileSheet: View {
             }
         } message: { item in
             Text(leavingMessage(item))
-        }
-        .fullScreenCover(isPresented: $previewOnboarding) {
-            OnboardingView(onPreviewClose: { previewOnboarding = false })
         }
         .confirmationDialog("Delete your account?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete everything", role: .destructive) { deleteAccount() }
