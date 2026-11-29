@@ -98,35 +98,49 @@ enum DeepSeekService {
 
         let focus: String
         if mustUse.isEmpty {
-            focus = "Suggest 3 simple recipes. Put recipes that use items with the smallest daysLeft first."
+            focus = "Suggest 6 dishes. Start with dishes that use items with the smallest daysLeft."
         } else {
             let picked = mustUse.map { "\($0.name) (foodId \($0.id))" }.joined(separator: ", ")
             focus = """
-            The user wants to cook with these today: \(picked).
-            Suggest 3 different simple recipes. Every recipe must use ALL of these items. \
-            Other fridge items are optional; only add them if they fit well.
+            The user wants to use these today: \(picked).
+            Suggest 6 dishes. Each dish must use at least one of these items, and spread the dishes across them.
+            Only put two of these items in the same dish when a well-known dish already uses both \
+            (tomato + egg: tomato egg stir-fry). Otherwise give each item its own dishes. \
+            Never force them together: milk + pork chops is oatmeal and fried pork chops, not milk pork chops.
             """
         }
 
         let prompt = """
-        You suggest home recipes for roommates who share a fridge and want to waste less food.
+        You give everyday cooking ideas to roommates who want to use up their food before it expires.
         Fridge inventory (daysLeft = days until it expires):
         \(inventoryJSON)
 
         \(focus)
-        Each recipe may add 1 or 2 common pantry items that are not in the fridge.
+        What counts as a dish:
+        - Only well-known everyday home dishes that people really cook, from any cuisine, \
+        called by their common name. Example ideas for tomato: tomato egg stir-fry, tomato pasta, \
+        tomato toast, tomato beef stir-fry.
+        - Never invent fusion dishes or pair foods that don't normally go together.
+        - Other fridge items are optional; add them only where they naturally belong in that dish.
+        - Common pantry items (salt, oil, flour, rice, pasta, bread, spices) may be added with foodId null.
+        - Ignore inventory items that aren't food.
         Reply with JSON only, in this shape:
-        {"recipes":[{"name":"Creamy avocado toast","emoji":"🥑","minutes":12,"servings":2,
-          "ingredients":[{"name":"Avocado","amount":"1 ripe","foodId":"<id from inventory or null>"}],
-          "steps":["Toast the sourdough until the edges are golden."]}]}
+        {"recipes":[{"name":"Tomato Egg Stir-Fry","emoji":"🍅","minutes":15,"servings":2,
+          "ingredients":[{"name":"Tomato","amount":"2","foodId":"<id from inventory or null>"}],
+          "steps":["Scramble the eggs until just set, then set aside."]}]}
         Rules:
         - foodId must be copied exactly from the inventory when the ingredient is in the fridge, otherwise null.
-        - 3 or 4 short steps per recipe, each one sentence.
+        - 3 or 4 short steps per dish, each one sentence.
         - emoji: one food emoji that fits the dish.
-        - If the fridge is empty, suggest 3 easy pantry recipes with every foodId null.
+        - If the fridge is empty, suggest 6 easy pantry dishes with every foodId null.
         """
-        let text = try await chat(messages: [["role": "user", "content": prompt]])
-        return try decodeJSON(RecipeResponse.self, from: text).recipes
+        // DeepSeek's JSON mode sometimes returns empty or cut-off content. Try once more before giving up.
+        let messages: [[String: Any]] = [["role": "user", "content": prompt]]
+        do {
+            return try decodeJSON(RecipeResponse.self, from: try await chat(messages: messages)).recipes
+        } catch AppError.message(let text) where text.hasPrefix("AI returned") {
+            return try decodeJSON(RecipeResponse.self, from: try await chat(messages: messages)).recipes
+        }
     }
 
     // MARK: - Networking

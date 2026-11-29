@@ -153,8 +153,8 @@ struct RecipesView: View {
 
     private var focusTitle: String {
         let names = store.recipesFocus.compactMap { store.food(id: $0)?.name }
-        guard !names.isEmpty else { return "Made for your fridge" }
-        return "Made with " + names.joined(separator: ", ")
+        guard !names.isEmpty else { return "Ideas for your fridge" }
+        return "Ideas for " + names.joined(separator: ", ")
     }
 
     private func pickRow(foods: [Food]) -> some View {

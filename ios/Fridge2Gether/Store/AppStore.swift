@@ -768,7 +768,7 @@ final class AppStore {
         await refreshRecipes()
     }
 
-    /// "Make recipes with these": every recipe uses all the picked ingredients.
+    /// "Make recipes with these": every dish uses at least one picked item; they're only combined when a real dish does.
     func makeRecipes(with ids: [String]) async {
         recipesFocus = ids
         await refreshRecipes()
