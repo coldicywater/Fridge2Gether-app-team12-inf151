@@ -318,19 +318,16 @@ private struct GuideOverlay: View {
         let position = (sectionSteps.firstIndex(of: index) ?? 0) + 1
         let isLast = index == Guide.steps.count - 1
         return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(step.section.uppercased())
-                    .font(AppFont.rounded(10, .black))
-                    .tracking(1.2)
-                    .foregroundStyle(Palette.eyebrow)
-                Spacer()
-                stepper(position: position)
-            }
+            Text(step.section.uppercased())
+                .font(AppFont.rounded(10, .black))
+                .tracking(1.2)
+                .foregroundStyle(Palette.eyebrow)
             Text(step.title).font(AppFont.rounded(18, .black))
             Text(store.guideNote ?? step.text)
                 .font(AppFont.rounded(14, .semibold))
                 .foregroundStyle(store.guideNote == nil ? Color(hex: 0x4F6560) : Palette.danger)
                 .fixedSize(horizontal: false, vertical: true)
+            // One way to move: ‹ 2/8 › bottom right. › is grey on tips where you have to do something first.
             HStack(spacing: 10) {
                 if !isLast {
                     Button("Skip tour") { store.endGuide() }
@@ -338,25 +335,7 @@ private struct GuideOverlay: View {
                         .foregroundStyle(Palette.muted)
                 }
                 Spacer()
-                if step.waitFor == nil {
-                    let blocked = step.needsName && store.guideNameMissing
-                    Button(isLast ? "Done" : "Next") { store.guideNext() }
-                        .disabled(blocked)
-                        .opacity(blocked ? 0.4 : 1)
-                        .font(AppFont.rounded(14, .black))
-                        .foregroundStyle(Palette.ink)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 8)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.yellow))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.ink, lineWidth: 2))
-                } else {
-                    Label("Your turn", systemImage: "hand.tap.fill")
-                        .font(AppFont.rounded(12, .black))
-                        .foregroundStyle(Palette.sharedText)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(Capsule().fill(Palette.mint))
-                }
+                stepper(position: position)
             }
             .padding(.top, 4)
         }
@@ -368,13 +347,13 @@ private struct GuideOverlay: View {
 }
 
 extension GuideOverlay {
-    /// ‹ 3/8 › in the corner of the tip card.
-    /// ‹ goes back to the previous tip, reopening its screen if needed. › is the same as Next; on "Your turn" steps
-    /// it's grey because the next tip lives on the screen your action opens.
+    /// ‹ 3/8 › in the bottom right of the tip card, the only way to move through tips.
+    /// ‹ goes back to the previous tip, reopening its screen if needed. › goes on; it's grey on tips
+    /// where you do something in the app first (the next tip lives on the screen your action opens).
     fileprivate func stepper(position: Int) -> some View {
         let canBack = store.guideBackIndex != nil
-        let canForward = (step.waitFor == nil || step.canSkip) && index < Guide.steps.count - 1
-            && !(step.needsName && store.guideNameMissing)
+        // On the last tip, › finishes the tour.
+        let canForward = (step.waitFor == nil || step.canSkip) && !(step.needsName && store.guideNameMissing)
         return HStack(spacing: 2) {
             arrow("chevron.left", enabled: canBack, label: "Previous tip") { store.guideBack() }
             Text("\(position)/\(sectionSteps.count)")
@@ -391,8 +370,8 @@ extension GuideOverlay {
     private func arrow(_ icon: String, enabled: Bool, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .black))
-                .frame(width: 30, height: 28)
+                .font(.system(size: 16, weight: .black))
+                .frame(width: 40, height: 36)
                 .contentShape(Rectangle())
         }
         .foregroundStyle(Palette.ink.opacity(enabled ? 1 : 0.2))
