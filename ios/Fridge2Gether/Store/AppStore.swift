@@ -56,6 +56,9 @@ final class AppStore {
     /// Set for a moment when ‹ goes back to a tip on another screen. MainView and ScanFlowView
     /// watch it and open that screen (close the camera, reopen the chat, go back a recipe page…).
     var guideRewindScreen: GuideScreen?
+    /// Set when › is tapped on a "Your turn" step that can be skipped. The screen doing that step
+    /// watches it and does the skip version (ScanFlowView: no photo, type the food in), which moves the tour on.
+    var guideSkipRequest: GuideEvent?
     /// While the screen changes for ‹, the open/close events it causes must not move the tour.
     private var guideRewinding = false
     /// Foods saved in the last scan, so the tour can point at what you just added.
@@ -918,6 +921,11 @@ final class AppStore {
         goToGuideStep(back)
     }
 
+    func guideSkipAction() {
+        guard let step = guideStep, step.canSkip, let event = step.waitFor else { return }
+        guideSkipRequest = event
+    }
+
     func endGuide() {
         guideNote = nil
         UserDefaults.standard.set(true, forKey: Guide.doneKey)
@@ -928,6 +936,7 @@ final class AppStore {
     /// the current step is waiting for, and steps back when the user leaves a screen halfway.
     func guideEvent(_ event: GuideEvent) {
         guard !guideRewinding, let index = guideIndex, let step = guideStep else { return }
+        if guideSkipRequest == event { guideSkipRequest = nil }
         if step.waitFor == event {
             goToGuideStep(index + 1)
             return

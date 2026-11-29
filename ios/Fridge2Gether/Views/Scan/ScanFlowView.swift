@@ -32,6 +32,11 @@ struct ScanFlowView: View {
         .onChange(of: store.guideRewindScreen) {
             if store.guideRewindScreen == .camera { retake() }
         }
+        // › on "Take a photo" in the tour: skip the photo and type the food in.
+        // The food gets a ❓ sticker; a photo can be added later from its page.
+        .onChange(of: store.guideSkipRequest) {
+            if store.guideSkipRequest == .photoTaken, stage == .camera { typeIn() }
+        }
         .onChange(of: pickerItem) { _, newItem in
             guard let newItem else { return }
             Task {
@@ -116,16 +121,7 @@ struct ScanFlowView: View {
                     .accessibilityLabel("Take photo")
                     .modifier(ShutterTarget(enabled: camera.isAvailable))
                     Spacer()
-                    // No photo: type the food in. A photo can be added later from the food's page.
-                    Button(action: typeIn) {
-                        Image(systemName: "keyboard")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 50, height: 50)
-                            .background(Circle().fill(.black.opacity(0.35)))
-                    }
-                    .accessibilityLabel("Type it in")
-                    .tutorialTarget(.cameraManual)
+                    Color.clear.frame(width: 50, height: 50)
                 }
                 .padding(.horizontal, 30)
                 .padding(.bottom, 20)

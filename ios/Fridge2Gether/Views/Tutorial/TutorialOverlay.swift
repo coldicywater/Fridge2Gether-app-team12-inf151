@@ -15,8 +15,9 @@ enum Guide {
         // Add food
         GuideStep("Add food", .home, [.camera], "Add your first food",
                   "Tap the camera.", waitFor: .scanOpened),
-        GuideStep("Add food", .camera, [.cameraShutter, .cameraLibrary, .cameraManual], "Take a photo",
-                  "Tap the button, pick a photo, or type it in.", waitFor: .photoTaken),
+        GuideStep("Add food", .camera, [.cameraShutter, .cameraLibrary], "Take a photo",
+                  "Tap the button or pick a photo. No camera? Tap › to type it in.", waitFor: .photoTaken,
+                  canSkip: true),
         GuideStep("Add food", .review, [.reviewStickers], "Your food",
                   "Each sticker is one food. Tap a sticker to edit it."),
         GuideStep("Add food", .review, [.reviewName], "Name",
@@ -112,9 +113,11 @@ struct GuideStep {
     let waitFor: GuideEvent?
     /// Show the card in the middle when the target isn't on screen, instead of skipping the step.
     let showWithoutTarget: Bool
+    /// A "Your turn" step whose › still works (Take a photo: › skips the photo and types the food in).
+    let canSkip: Bool
 
     init(_ section: String, _ screen: GuideScreen, _ targets: [TutorialTarget], _ title: String, _ text: String,
-         waitFor: GuideEvent? = nil, showWithoutTarget: Bool = false) {
+         waitFor: GuideEvent? = nil, showWithoutTarget: Bool = false, canSkip: Bool = false) {
         self.section = section
         self.screen = screen
         self.targets = targets
@@ -122,6 +125,7 @@ struct GuideStep {
         self.text = text
         self.waitFor = waitFor
         self.showWithoutTarget = showWithoutTarget
+        self.canSkip = canSkip
     }
 }
 
@@ -132,7 +136,7 @@ enum TutorialTarget: Hashable {
     // Food detail
     case detailQuantity, detailExpiry, detailUsedUp, detailShare, detailCook
     // Scan
-    case cameraShutter, cameraLibrary, cameraManual
+    case cameraShutter, cameraLibrary
     case reviewStickers, reviewName, reviewQuantity, reviewExpiry, reviewSharing, reviewAdd
     // Recipes
     case recipePick, recipeMake, recipeCard, recipeRefresh, recipeStart, cookingNext, updateSave
@@ -357,7 +361,7 @@ extension GuideOverlay {
     /// it's grey because the next tip lives on the screen your action opens.
     fileprivate func stepper(position: Int) -> some View {
         let canBack = store.guideBackIndex != nil
-        let canForward = step.waitFor == nil && index < Guide.steps.count - 1
+        let canForward = (step.waitFor == nil || step.canSkip) && index < Guide.steps.count - 1
         return HStack(spacing: 2) {
             arrow("chevron.left", enabled: canBack, label: "Previous tip") { store.guideBack() }
             Text("\(position)/\(sectionSteps.count)")
@@ -365,7 +369,9 @@ extension GuideOverlay {
                 .foregroundStyle(Palette.muted)
                 .monospacedDigit()
                 .frame(minWidth: 30)
-            arrow("chevron.right", enabled: canForward, label: "Next tip") { store.guideNext() }
+            arrow("chevron.right", enabled: canForward, label: "Next tip") {
+                if step.canSkip { store.guideSkipAction() } else { store.guideNext() }
+            }
         }
     }
 
