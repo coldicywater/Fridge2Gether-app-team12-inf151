@@ -116,7 +116,16 @@ struct ScanFlowView: View {
                     .accessibilityLabel("Take photo")
                     .modifier(ShutterTarget(enabled: camera.isAvailable))
                     Spacer()
-                    Color.clear.frame(width: 50, height: 50)
+                    // No photo: type the food in. A photo can be added later from the food's page.
+                    Button(action: typeIn) {
+                        Image(systemName: "keyboard")
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 50, height: 50)
+                            .background(Circle().fill(.black.opacity(0.35)))
+                    }
+                    .accessibilityLabel("Type it in")
+                    .tutorialTarget(.cameraManual)
                 }
                 .padding(.horizontal, 30)
                 .padding(.bottom, 20)
@@ -165,6 +174,22 @@ struct ScanFlowView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
             if focusPoint == shown { withAnimation(.easeOut(duration: 0.3)) { focusPoint = nil } }
         }
+    }
+
+    private func typeIn() {
+        store.guideEvent(.photoTaken)
+        camera.stop()
+        photo = nil
+        aiNote = nil
+        let today = Calendar.current.startOfDay(for: Date())
+        items = [DetectedItem(
+            name: "",
+            expiry: Calendar.current.date(byAdding: .day, value: 5, to: today) ?? today,
+            amount: 1,
+            unit: "pieces",
+            sticker: nil
+        )]
+        stage = .review
     }
 
     private func retake() {

@@ -592,6 +592,28 @@ final class AppStore {
         }
     }
 
+    /// Adds or replaces a food's sticker, e.g. for food that was typed in without a photo.
+    func setPhoto(_ food: Food, image: UIImage) async {
+        let fridgeId = currentFridgeId
+        guard !fridgeId.isEmpty else {
+            report(AppError.message("No fridge is open. Try again in a moment."))
+            return
+        }
+        let sticker = await ImageProcessor.makeSticker(from: image, box: nil)
+        guard let data = ImageProcessor.stickerBase64(sticker) else {
+            report(AppError.message("Could not read the photo."))
+            return
+        }
+        let previous = self.food(id: food.id)?.imageData
+        patchLocal(food.id) { $0.imageData = data }
+        do {
+            try await foodsRef(fridgeId).document(food.id).updateData(["imageData": data])
+        } catch {
+            patchLocal(food.id) { $0.imageData = previous }
+            report(error)
+        }
+    }
+
     private func patchLocal(_ id: String, _ change: (inout Food) -> Void) {
         guard let index = foods.firstIndex(where: { $0.id == id }) else { return }
         change(&foods[index])

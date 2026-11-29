@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// Bottom sheet for one ingredient. Ports DetailSheet from App.tsx:
 /// main → "I Used Some" (portion cups) / "Used Up" / "Change sharing" or "Share it with..." for almost-expired food.
@@ -18,6 +19,12 @@ struct FoodDetailSheet: View {
     @State private var loaded = false
     /// Opens to half height; editing a date or amount needs the full sheet so the panel isn't cut off.
     @State private var detent: PresentationDetent = .medium
+    /// Adding or replacing the photo (food typed in by hand has a ❓ sticker).
+    @State private var photoChoice = false
+    @State private var takingPhoto = false
+    @State private var pickingPhoto = false
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var savingPhoto = false
 
     var body: some View {
         Group {
@@ -35,6 +42,64 @@ struct FoodDetailSheet: View {
         }
         // The sheet covers MainView, so failed saves have to be shown here too.
         .storeErrorAlert()
+        .confirmationDialog("Add a photo", isPresented: $photoChoice) {
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button("Take photo") { takingPhoto = true }
+            }
+            Button("Choose from library") { pickingPhoto = true }
+        }
+        .photosPicker(isPresented: $pickingPhoto, selection: $pickerItem, matching: .images)
+        .fullScreenCover(isPresented: $takingPhoto) {
+            CameraPicker { image in
+                takingPhoto = false
+                if let image { savePhoto(image) }
+            }
+            .ignoresSafeArea()
+        }
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                    savePhoto(image)
+                }
+                pickerItem = nil
+            }
+        }
+    }
+
+    /// The big sticker. Your own food can get a photo here, e.g. food that was typed in without one.
+    @ViewBuilder
+    private func photoButton(_ food: Food, isMine: Bool) -> some View {
+        let sticker = StickerView(food: food, size: .large, showLabel: false)
+            .opacity(savingPhoto ? 0.5 : 1)
+            .overlay { if savingPhoto { ProgressView().tint(Palette.ink) } }
+        if isMine {
+            Button { photoChoice = true } label: {
+                sticker.overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Palette.ink)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Palette.yellow))
+                        .overlay(Circle().stroke(Palette.ink, lineWidth: 2))
+                        .offset(x: 2, y: 2)
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(savingPhoto)
+            .accessibilityLabel(food.imageData == nil ? "Add a photo" : "Change photo")
+        } else {
+            sticker
+        }
+    }
+
+    private func savePhoto(_ image: UIImage) {
+        guard let food = store.food(id: foodId) else { return }
+        savingPhoto = true
+        Task {
+            await store.setPhoto(food, image: ImageProcessor.resized(image, maxSide: 1600))
+            savingPhoto = false
+        }
     }
 
     private func content(_ food: Food) -> some View {
@@ -45,7 +110,7 @@ struct FoodDetailSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 // Hero
                 HStack(spacing: 16) {
-                    StickerView(food: food, size: .large, showLabel: false)
+                    photoButton(food, isMine: isMine)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(food.daysLabel)
                             .font(AppFont.rounded(10, .black))
@@ -454,5 +519,35 @@ struct PortionSelector: View {
         .clipShape(shape)
         .overlay(shape.stroke(Palette.ink, lineWidth: 2))
         .rotationEffect(.degrees(-1))
+    }
+}
+
+/// System camera for one photo. Used to add a photo to food that was typed in.
+struct CameraPicker: UIViewControllerRepresentable {
+    let onDone: (UIImage?) -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(onDone: onDone) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let onDone: (UIImage?) -> Void
+        init(onDone: @escaping (UIImage?) -> Void) { self.onDone = onDone }
+
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            onDone(info[.originalImage] as? UIImage)
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            onDone(nil)
+        }
     }
 }

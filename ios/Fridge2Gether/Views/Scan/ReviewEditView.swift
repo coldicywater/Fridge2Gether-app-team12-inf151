@@ -20,7 +20,6 @@ struct ReviewEditView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     RoundBackButton(action: onBack)
                         .padding(.bottom, 14)
-                    Text("\(items.count) \(items.count == 1 ? "ITEM" : "ITEMS") FOUND").eyebrowStyle()
                     Text("Review & Edit")
                         .font(AppFont.rounded(30, .black))
                         .tracking(-1.2)
@@ -46,7 +45,7 @@ struct ReviewEditView: View {
                         save()
                     } label: {
                         HStack(spacing: 7) {
-                            Text(validCount == 0 ? "Add to fridge" : "Add \(validCount) · AI organize")
+                            Text(validCount <= 1 ? "Add to fridge" : "Add \(validCount) to fridge")
                             Image(systemName: "sparkles")
                         }
                     }

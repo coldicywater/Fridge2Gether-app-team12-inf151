@@ -15,9 +15,9 @@ enum Guide {
         // Add food
         GuideStep("Add food", .home, [.camera], "Add your first food",
                   "Tap the camera.", waitFor: .scanOpened),
-        GuideStep("Add food", .camera, [.cameraShutter, .cameraLibrary], "Take a photo",
-                  "Put a few groceries in view and tap the button. No camera? Pick a photo instead.", waitFor: .photoTaken),
-        GuideStep("Add food", .review, [.reviewStickers], "AI found these",
+        GuideStep("Add food", .camera, [.cameraShutter, .cameraLibrary, .cameraManual], "Take a photo",
+                  "Tap the button, pick a photo, or type it in.", waitFor: .photoTaken),
+        GuideStep("Add food", .review, [.reviewStickers], "Your food",
                   "Each sticker is one food. Tap a sticker to edit it."),
         GuideStep("Add food", .review, [.reviewName], "Name",
                   "Fix the name if AI got it wrong."),
@@ -132,7 +132,7 @@ enum TutorialTarget: Hashable {
     // Food detail
     case detailQuantity, detailExpiry, detailUsedUp, detailShare, detailCook
     // Scan
-    case cameraShutter, cameraLibrary
+    case cameraShutter, cameraLibrary, cameraManual
     case reviewStickers, reviewName, reviewQuantity, reviewExpiry, reviewSharing, reviewAdd
     // Recipes
     case recipePick, recipeMake, recipeCard, recipeRefresh, recipeStart, cookingNext, updateSave

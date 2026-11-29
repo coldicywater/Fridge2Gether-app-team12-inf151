@@ -76,11 +76,10 @@ struct StickerView: View {
                         .resizable()
                         .scaledToFill()
                 } else {
+                    // No photo yet (typed in by hand): a question mark until one is added.
                     ZStack {
                         Color.white
-                        Text(String(name.prefix(1)).uppercased())
-                            .font(AppFont.hand(size.image.height * 0.5))
-                            .foregroundStyle(Palette.green)
+                        Text("❓").font(.system(size: size.image.height * 0.45))
                     }
                 }
             }
