@@ -56,6 +56,8 @@ final class AppStore {
     /// Set for a moment when ‹ goes back to a tip on another screen. MainView and ScanFlowView
     /// watch it and open that screen (close the camera, reopen the chat, go back a recipe page…).
     var guideRewindScreen: GuideScreen?
+    /// Review & Edit has no food name yet. The tour's Name tip waits for one.
+    var guideNameMissing = false
     /// Set when › is tapped on a "Your turn" step that can be skipped. The screen doing that step
     /// watches it and does the skip version (ScanFlowView: no photo, type the food in), which moves the tour on.
     var guideSkipRequest: GuideEvent?

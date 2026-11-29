@@ -21,7 +21,7 @@ enum Guide {
         GuideStep("Add food", .review, [.reviewStickers], "Your food",
                   "Each sticker is one food. Tap a sticker to edit it."),
         GuideStep("Add food", .review, [.reviewName], "Name",
-                  "Fix the name if AI got it wrong."),
+                  "Type the food's name, or fix it if AI got it wrong.", needsName: true),
         GuideStep("Add food", .review, [.reviewQuantity], "Amount",
                   "Use − and +, and pick a word like apples or plates."),
         GuideStep("Add food", .review, [.reviewExpiry], "Expiry date",
@@ -115,9 +115,11 @@ struct GuideStep {
     let showWithoutTarget: Bool
     /// A "Your turn" step whose › still works (Take a photo: › skips the photo and types the food in).
     let canSkip: Bool
+    /// Next stays greyed out until the food has a name (Review & Edit).
+    let needsName: Bool
 
     init(_ section: String, _ screen: GuideScreen, _ targets: [TutorialTarget], _ title: String, _ text: String,
-         waitFor: GuideEvent? = nil, showWithoutTarget: Bool = false, canSkip: Bool = false) {
+         waitFor: GuideEvent? = nil, showWithoutTarget: Bool = false, canSkip: Bool = false, needsName: Bool = false) {
         self.section = section
         self.screen = screen
         self.targets = targets
@@ -126,6 +128,7 @@ struct GuideStep {
         self.waitFor = waitFor
         self.showWithoutTarget = showWithoutTarget
         self.canSkip = canSkip
+        self.needsName = needsName
     }
 }
 
@@ -272,7 +275,13 @@ private struct GuideOverlay: View {
     @ViewBuilder
     private func dim(_ hole: CGRect?) -> some View {
         let shape = Spotlight(hole: hole).fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
-        if step.waitFor == nil {
+        if step.needsName {
+            // The highlighted name box stays tappable so you can type; tapping elsewhere
+            // only moves on once there's a name.
+            shape
+                .contentShape(Spotlight(hole: hole), eoFill: true)
+                .onTapGesture { if !store.guideNameMissing { store.guideNext() } }
+        } else if step.waitFor == nil {
             // Tap anywhere for the next tip.
             shape
                 .contentShape(Rectangle())
@@ -330,7 +339,10 @@ private struct GuideOverlay: View {
                 }
                 Spacer()
                 if step.waitFor == nil {
+                    let blocked = step.needsName && store.guideNameMissing
                     Button(isLast ? "Done" : "Next") { store.guideNext() }
+                        .disabled(blocked)
+                        .opacity(blocked ? 0.4 : 1)
                         .font(AppFont.rounded(14, .black))
                         .foregroundStyle(Palette.ink)
                         .padding(.horizontal, 18)
@@ -362,6 +374,7 @@ extension GuideOverlay {
     fileprivate func stepper(position: Int) -> some View {
         let canBack = store.guideBackIndex != nil
         let canForward = (step.waitFor == nil || step.canSkip) && index < Guide.steps.count - 1
+            && !(step.needsName && store.guideNameMissing)
         return HStack(spacing: 2) {
             arrow("chevron.left", enabled: canBack, label: "Previous tip") { store.guideBack() }
             Text("\(position)/\(sectionSteps.count)")

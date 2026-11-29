@@ -44,10 +44,7 @@ struct ReviewEditView: View {
                     Button {
                         save()
                     } label: {
-                        HStack(spacing: 7) {
-                            Text(validCount <= 1 ? "Add to fridge" : "Add \(validCount) to fridge")
-                            Image(systemName: "sparkles")
-                        }
+                        Text(validCount <= 1 ? "Add to fridge" : "Add \(validCount) to fridge")
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     // Not disabled when nothing is named: tapping explains what's missing instead.
@@ -69,7 +66,13 @@ struct ReviewEditView: View {
         )
         .overlay { if saving { ProgressView().tint(Palette.ink).scaleEffect(1.3) } }
         .guideHost(.review)
-        .onChange(of: validCount) { if validCount > 0 { store.guideNote = nil } }
+        .onChange(of: validCount) {
+            if validCount > 0 { store.guideNote = nil }
+            store.guideNameMissing = validCount == 0
+        }
+        // The tour's Name tip won't go on until a name is typed.
+        .onAppear { store.guideNameMissing = validCount == 0 }
+        .onDisappear { store.guideNameMissing = false }
     }
 
     private var validCount: Int {
@@ -108,12 +111,15 @@ struct ReviewEditView: View {
                 .padding(.vertical, 10)
                 .frame(minWidth: 340)
             }
-            Label(note ?? "AI found \(items.count) \(items.count == 1 ? "grocery" : "groceries")", systemImage: "sparkles")
-                .font(AppFont.rounded(11, .black))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(RoundedRectangle(cornerRadius: 12).fill(note == nil ? Color(hex: 0xD6EEE3) : Color(hex: 0xFFF0C3)))
+            // Only when something needs saying, e.g. AI couldn't read the photo.
+            if let note {
+                Text(note)
+                    .font(AppFont.rounded(11, .black))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xFFF0C3)))
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.bottom, 14)
