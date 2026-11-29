@@ -50,22 +50,22 @@ struct RecipesView: View {
                             if !fresh.isEmpty {
                                 pickRow("ALSO IN YOUR FRIDGE", foods: fresh)
                             }
-                            if !selected.isEmpty {
-                                HStack(spacing: 8) {
-                                    Button {
-                                        Task { await store.makeRecipes(with: selectedInOrder) }
-                                    } label: {
-                                        Label("Make recipes with \(selected.count == 1 ? "it" : "these \(selected.count)")", systemImage: "sparkles")
-                                    }
-                                    .buttonStyle(PrimaryButtonStyle())
-                                    .disabled(store.recipesLoading)
-                                    .tutorialTarget(.recipeMake)
-                                    Button("Clear") { store.recipeSelection = [] }
-                                        .buttonStyle(SecondaryButtonStyle())
-                                        .frame(width: 84)
+                            // Always shown; greyed out until something is picked.
+                            HStack(spacing: 8) {
+                                Button {
+                                    Task { await store.makeRecipes(with: selectedInOrder) }
+                                } label: {
+                                    Label(makeLabel, systemImage: "sparkles")
                                 }
-                                .padding(.top, 2)
+                                .buttonStyle(PrimaryButtonStyle())
+                                .disabled(selected.isEmpty || store.recipesLoading)
+                                .tutorialTarget(.recipeMake)
+                                Button("Clear") { store.recipeSelection = [] }
+                                    .buttonStyle(SecondaryButtonStyle())
+                                    .frame(width: 84)
+                                    .disabled(selected.isEmpty)
                             }
+                            .padding(.top, 2)
                         }
                     }
                     .padding(EdgeInsets(top: 13, leading: 18, bottom: 12, trailing: 18))
@@ -169,6 +169,14 @@ struct RecipesView: View {
     }
 
     /// Picked ingredients that are still in the fridge.
+    private var makeLabel: String {
+        switch selected.count {
+        case 0: return "Make recipes"
+        case 1: return "Make recipes with it"
+        default: return "Make recipes with these \(selected.count)"
+        }
+    }
+
     private var selected: Set<String> {
         store.recipeSelection.intersection(store.visibleFoods.map(\.id))
     }
