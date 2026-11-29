@@ -132,7 +132,7 @@ struct StickerBlob: Shape {
 // MARK: - Header
 
 struct ScreenHeader: View {
-    let eyebrow: String
+    var eyebrow: String? = nil
     let title: String
     let userName: String
     let onProfile: () -> Void
@@ -149,7 +149,7 @@ struct ScreenHeader: View {
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(eyebrow).eyebrowStyle()
+                if let eyebrow { Text(eyebrow).eyebrowStyle() }
                 Text(title)
                     .font(AppFont.rounded(30, .black))
                     .tracking(-1.2)
@@ -189,12 +189,6 @@ struct ScreenHeader: View {
                     .background(Circle().fill(Palette.avatar))
                     .overlay(Circle().stroke(.white, lineWidth: 3))
                     .background(Circle().fill(Palette.ink).offset(y: 2))
-                    .overlay(alignment: .bottomTrailing) {
-                        Circle().fill(Color(hex: 0x55A87E))
-                            .frame(width: 11, height: 11)
-                            .overlay(Circle().stroke(.white, lineWidth: 2))
-                            .offset(x: 2, y: 1)
-                    }
                     .tutorialTarget(.profile)
             }
             .accessibilityLabel("Profile and roommates")

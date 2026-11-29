@@ -8,18 +8,20 @@ struct FridgeView: View {
     let onCategory: (FridgeCategory) -> Void
 
     var body: some View {
+        // The fridge is the same size alone or with roommates.
+        // Alone: one Personal shelf fills it. With roommates: Personal and Shared split it evenly.
+        // Both shelves show food in rows of 3 and scroll vertically.
         VStack(spacing: 7) {
-            let hasRoommates = !store.roommates.isEmpty
-            // Living alone: one tall shelf with food in rows of 3, like a real fridge.
-            zone(.personal, subtitle: "just yours", foods: store.personalFoods,
-                 fill: Palette.shelfWhite, titleColor: Palette.ink, tall: !hasRoommates)
-                .frame(height: hasRoommates ? 165 : 440)
-            if hasRoommates {
-                zone(.shared, subtitle: "roommates can use", foods: store.sharedFoods,
+            zone(.personal, foods: store.personalFoods,
+                 fill: Palette.shelfWhite, titleColor: Palette.ink)
+                .frame(maxHeight: .infinity)
+            if !store.roommates.isEmpty {
+                zone(.shared, foods: store.sharedFoods,
                      fill: Palette.sharedGreen, titleColor: Palette.sharedText)
-                    .frame(height: 165)
+                    .frame(maxHeight: .infinity)
             }
         }
+        .frame(height: 440)
         .padding(EdgeInsets(top: 15, leading: 15, bottom: 22, trailing: 15))
         .frame(maxWidth: 330)
         .background(
@@ -75,8 +77,8 @@ struct FridgeView: View {
         }
     }
 
-    private func zone(_ category: FridgeCategory, subtitle: String, foods: [Food], fill: Color, titleColor: Color,
-                      border: Color = Palette.ink, inset: Color? = nil, tall: Bool = false) -> some View {
+    private func zone(_ category: FridgeCategory, foods: [Food], fill: Color, titleColor: Color,
+                      border: Color = Palette.ink, inset: Color? = nil) -> some View {
         ZStack(alignment: .top) {
             RoundedRectangle(cornerRadius: 15).fill(fill)
             if let inset {
@@ -96,39 +98,24 @@ struct FridgeView: View {
                         .font(AppFont.hand(19))
                         .foregroundStyle(titleColor)
                     Spacer()
-                    Text(subtitle.uppercased())
-                        .font(AppFont.rounded(8, .black))
-                        .tracking(0.4)
-                        .foregroundStyle(Color(hex: 0x748681))
                 }
                 .padding(.horizontal, 10)
                 .padding(.top, 6)
 
-                if tall {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 12) {
-                            ForEach(foods) { food in sticker(food) }
-                        }
-                        .padding(.horizontal, 6)
-                        .padding(.top, 10)
-                        .padding(.bottom, 16)
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 12) {
+                        ForEach(foods) { food in sticker(food) }
                     }
-                    .padding(.bottom, 7)
-                } else {
-                    Spacer(minLength: 0)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .bottom, spacing: 5) {
-                            ForEach(foods) { food in sticker(food) }
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.bottom, 11)
-                    }
+                    .padding(.horizontal, 6)
+                    .padding(.top, 10)
+                    .padding(.bottom, 16)
                 }
+                .padding(.bottom, 7)
             }
         }
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(border, lineWidth: 3))
         .overlay {
-            if tall && foods.isEmpty {
+            if foods.isEmpty {
                 Text("Nothing here yet")
                     .font(AppFont.hand(18))
                     .foregroundStyle(Palette.muted)

@@ -159,17 +159,11 @@ struct HomeView: View {
     let onCategory: (FridgeCategory) -> Void
     let onScan: () -> Void
 
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        let part = hour < 12 ? "GOOD MORNING" : (hour < 18 ? "GOOD AFTERNOON" : "GOOD EVENING")
-        return "\(part), \(store.userName.uppercased())"
-    }
-
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 12) {
-                    ScreenHeader(eyebrow: greeting, title: "My Fridge", userName: store.userName, onProfile: onProfile,
+                    ScreenHeader(eyebrow: nil, title: "My Fridge", userName: store.userName, onProfile: onProfile,
                                  onChat: onChat, unread: store.unreadChatCount)
                         .padding(.bottom, 4)
     
@@ -229,11 +223,8 @@ struct ExpiringWarning: View {
                     .frame(width: 42, height: 42)
                     .background(Circle().fill(Color(hex: 0xF8CF61)))
                     .overlay(Circle().stroke(Palette.ink, lineWidth: 2))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(count == 1 ? "1 item expires soon" : "\(count) items expire soon")
-                        .font(AppFont.rounded(15, .black))
-                    Text("Tap to see what to use first").font(AppFont.rounded(12, .semibold)).foregroundStyle(Palette.muted)
-                }
+                Text("Expiring soon")
+                    .font(AppFont.rounded(15, .black))
                 Spacer()
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold))
             }
@@ -243,6 +234,7 @@ struct ExpiringWarning: View {
             .cartoonCard(fill: Palette.expiringYellow, radius: 19)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(count) expiring soon")
     }
 }
 
