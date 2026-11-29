@@ -32,10 +32,9 @@ struct ScanFlowView: View {
         .onChange(of: store.guideRewindScreen) {
             if store.guideRewindScreen == .camera { retake() }
         }
-        // › on "Take a photo" in the tour: skip the photo and type the food in.
-        // The food gets a ❓ sticker; a photo can be added later from its page.
+        // › on "Take a photo" in the tour does the same as the shutter: the practice banana.
         .onChange(of: store.guideSkipRequest) {
-            if store.guideSkipRequest == .photoTaken, stage == .camera { typeIn() }
+            if store.guideSkipRequest == .photoTaken, stage == .camera { demoScan() }
         }
         .onChange(of: pickerItem) { _, newItem in
             guard let newItem else { return }
@@ -107,8 +106,12 @@ struct ScanFlowView: View {
                     .tutorialTarget(.cameraLibrary)
                     Spacer()
                     Button {
-                        camera.capture { image in
-                            if let image { analyze(image) }
+                        if inTour {
+                            demoScan()
+                        } else {
+                            camera.capture { image in
+                                if let image { analyze(image) }
+                            }
                         }
                     } label: {
                         Circle().fill(.white)
@@ -116,10 +119,10 @@ struct ScanFlowView: View {
                             .frame(width: 80, height: 80)
                             .overlay(Circle().stroke(.white, lineWidth: 3))
                     }
-                    .disabled(!camera.isAvailable)
-                    .opacity(camera.isAvailable ? 1 : 0.35)
+                    .disabled(!camera.isAvailable && !inTour)
+                    .opacity(camera.isAvailable || inTour ? 1 : 0.35)
                     .accessibilityLabel("Take photo")
-                    .modifier(ShutterTarget(enabled: camera.isAvailable))
+                    .modifier(ShutterTarget(enabled: camera.isAvailable || inTour))
                     Spacer()
                     Color.clear.frame(width: 50, height: 50)
                 }
@@ -172,20 +175,30 @@ struct ScanFlowView: View {
         }
     }
 
-    private func typeIn() {
-        store.guideEvent(.photoTaken)
+    /// The tour's "Take a photo" step. Works without a camera (Simulator) and needs no typing:
+    /// the shutter uses a built-in banana photo, and the review is filled in like AI would.
+    private var inTour: Bool { store.guideStep?.screen == .camera }
+
+    private func demoScan() {
+        guard stage == .camera, let banana = UIImage(named: "TutorialBanana") else { return }
         camera.stop()
-        photo = nil
+        photo = banana
         aiNote = nil
-        let today = Calendar.current.startOfDay(for: Date())
-        items = [DetectedItem(
-            name: "",
-            expiry: Calendar.current.date(byAdding: .day, value: 5, to: today) ?? today,
-            amount: 1,
-            unit: "pieces",
-            sticker: nil
-        )]
-        stage = .review
+        stage = .analyzing
+        Task {
+            // A short pause so it looks like the real scan.
+            try? await Task.sleep(for: .milliseconds(900))
+            let today = Calendar.current.startOfDay(for: Date())
+            items = [DetectedItem(
+                name: "Banana",
+                expiry: Calendar.current.date(byAdding: .day, value: 5, to: today) ?? today,
+                amount: 1,
+                unit: "bananas",
+                sticker: ImageProcessor.onWhite(banana)
+            )]
+            stage = .review
+            store.guideEvent(.photoTaken)
+        }
     }
 
     private func retake() {
