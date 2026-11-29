@@ -207,21 +207,43 @@ final class AppStore {
     /// Leaves only the fridge on screen. If I have other fridges I land in the next one;
     /// my profile is kept either way (it used to be deleted, which sent people back to sign-up).
     /// Leaves any of my fridges (the trash button in the profile). Defaults to the one on screen.
-    /// Roommates keep the fridge and its food. If it was just me, it's gone from my list.
+    /// With roommates: I leave, they keep the fridge and its food.
+    /// Just me: the fridge and everything in it is deleted from Firebase.
     func leaveFridge(_ fridgeId: String? = nil) async {
         let leavingId = fridgeId ?? currentFridgeId
         guard !leavingId.isEmpty else { return }
-        let members = myFridges.first(where: { $0.id == leavingId })?.memberIds
-            ?? (leavingId == currentFridgeId ? fridge?.memberIds : nil) ?? []
+        // Check the member list on the server, not a cached copy: deleting must never hit a shared fridge.
+        let members: [String]
+        do {
+            let snapshot = try await db.collection("fridges").document(leavingId).getDocument()
+            members = snapshot.data()?["memberIds"] as? [String] ?? []
+        } catch {
+            report(error)
+            return
+        }
+        guard members.contains(uid) else {
+            // Already gone (deleted or left elsewhere): just drop it from my list.
+            fridgeIds.removeAll { $0 == leavingId }
+            myFridges.removeAll { $0.id == leavingId }
+            do { try await persistUser() } catch { report(error) }
+            return
+        }
         let hasRoommates = members.contains { $0 != uid }
         // Sent before leaving: once I'm not a member I can't write to the chat.
         if hasRoommates { post(message(.event, "\(userName) left the fridge."), to: leavingId) }
         do {
-            try await db.collection("fridges").document(leavingId).updateData([
-                "memberIds": FieldValue.arrayRemove([uid]),
-                "memberNames.\(uid)": FieldValue.delete(),
-            ])
+            if hasRoommates {
+                try await db.collection("fridges").document(leavingId).updateData([
+                    "memberIds": FieldValue.arrayRemove([uid]),
+                    "memberNames.\(uid)": FieldValue.delete(),
+                ])
+            } else {
+                // Stop listening first so the screen doesn't flicker while its data disappears.
+                if leavingId == currentFridgeId { detach() }
+                try await deleteFridge(leavingId)
+            }
         } catch {
+            if leavingId == currentFridgeId && fridge == nil { attach(fridgeId: leavingId) }
             report(error)
             return
         }
@@ -236,6 +258,7 @@ final class AppStore {
         } else {
             detach()
             currentFridgeId = ""
+            UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
             do { try await persistUser() } catch { report(error) }
             phase = .onboarding
         }
@@ -243,7 +266,8 @@ final class AppStore {
 
     /// Profile → "Delete my account": removes my food, takes me out of every fridge,
     /// deletes my profile and sign-in, then starts over as a brand-new user.
-    /// Chat messages I already sent stay in the group, like in other group chats.
+    /// Chat messages I already sent stay in shared fridges, like in other group chats.
+    /// Fridges that are just me are deleted completely.
     func deleteAccount() async throws {
         let openFridge = currentFridgeId
         detach()
@@ -274,7 +298,12 @@ final class AppStore {
     private func deleteMyData() async throws {
         // Only fridges I'm still in; one I already left elsewhere would fail the permission check.
         await loadMyFridges()
-        for fridgeId in myFridges.map(\.id) {
+        for item in myFridges where !item.memberIds.contains(where: { $0 != uid }) {
+            // Fridges that are just me: delete them completely.
+            try await deleteFridge(item.id)
+        }
+        for item in myFridges where item.memberIds.contains(where: { $0 != uid }) {
+            let fridgeId = item.id
             let mine = try await foodsRef(fridgeId).whereField("ownerId", isEqualTo: uid).getDocuments()
             let batch = db.batch()
             for doc in mine.documents { batch.deleteDocument(doc.reference) }
@@ -286,6 +315,21 @@ final class AppStore {
         }
         try await db.collection("users").document(uid).delete()
         try await Auth.auth().currentUser?.delete()
+    }
+
+    /// Deletes a fridge I'm the only member of: its food, offers and chat, then the fridge itself.
+    /// Subcollections go first, while I'm still a member and the rules let me delete them.
+    private func deleteFridge(_ fridgeId: String) async throws {
+        for collection in [foodsRef(fridgeId), offersRef(fridgeId), messagesRef(fridgeId)] {
+            while true {
+                let docs = try await collection.limit(to: 400).getDocuments().documents
+                if docs.isEmpty { break }
+                let batch = db.batch()
+                for doc in docs { batch.deleteDocument(doc.reference) }
+                try await batch.commit()
+            }
+        }
+        try await db.collection("fridges").document(fridgeId).delete()
     }
 
     // MARK: - Live data

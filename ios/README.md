@@ -100,6 +100,15 @@ open Fridge2Gether.xcodeproj
 
 **升级注意**：`firestore.rules` 新增了 `messages` 规则，要重新整段贴到 Firebase 控制台的 Rules 里点 Publish，不然发不出消息。新增了 `Views/Chat/ChatView.swift`，要重新跑一次 `xcodegen`。
 
+## 删除冰箱
+
+头像 → Your fridges，每个冰箱右边有垃圾桶：
+
+- 有室友的冰箱：**Leave**，自己退出，室友继续用。
+- 只有自己的冰箱：**Delete**，Firebase 里这个冰箱的食物、聊天、分享记录和冰箱本身全部删除。
+
+**升级注意**：`firestore.rules` 新增了删除规则，要重新整段贴到 Firebase 控制台的 Rules 里点 Publish，不然删除会报权限错误。
+
 ## 和原型的对应关系
 
 | 原型 (App.tsx) | iOS 文件 |

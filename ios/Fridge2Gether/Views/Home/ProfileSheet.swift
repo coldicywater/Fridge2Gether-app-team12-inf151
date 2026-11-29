@@ -224,7 +224,7 @@ struct ProfileSheet: View {
     private func leavingMessage(_ item: Fridge) -> String {
         let others = item.memberIds.filter { $0 != store.uid }.map { item.memberNames[$0] ?? "Roommate" }
         var text = others.isEmpty
-            ? "Its food will be gone. This can't be undone."
+            ? "The fridge, its food and its chat will be deleted. This can't be undone."
             : "\(ListFormatter.localizedString(byJoining: others)) will keep the fridge and its food."
         if store.fridgeIds.count <= 1 {
             text += " It's your only fridge, so you'll start or join a new one next."
