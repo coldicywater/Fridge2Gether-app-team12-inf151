@@ -185,10 +185,6 @@ struct CookingView: View {
                 .padding(.bottom, 12)
                 .id(step)
                 .transition(.opacity)
-            Text("Take your time. Your fridge will only update after you confirm what’s left.")
-                .font(AppFont.rounded(13, .semibold))
-                .foregroundStyle(Color(hex: 0x62736F))
-                .multilineTextAlignment(.center)
             Spacer(minLength: 30)
 
             HStack(spacing: 9) {
