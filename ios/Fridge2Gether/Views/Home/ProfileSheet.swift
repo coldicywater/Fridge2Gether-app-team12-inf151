@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tap the avatar: edit your name, see the fridge crew, share the invite code.
+/// Tap the avatar: Settings. Edit your name, see the fridge crew, share the invite code, manage fridges.
 struct ProfileSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -18,7 +18,8 @@ struct ProfileSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text("EDIT YOUR FRIDGE CREW").eyebrowStyle()
+                        Text("Settings")
+                            .font(AppFont.rounded(24, .black))
                         Spacer()
                         Button {
                             save()
