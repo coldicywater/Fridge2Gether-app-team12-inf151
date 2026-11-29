@@ -6,50 +6,34 @@ enum RecipeRoute: Hashable {
     case update(Recipe)
 }
 
-/// "Cook it soon": expiring items first, then AI recipes made from what's in the fridge.
+/// Recipes tab: pick fridge food (soonest to expire first), then AI recipes made from it.
 struct RecipesView: View {
     @Environment(AppStore.self) private var store
     @Binding var path: [RecipeRoute]
     let onProfile: () -> Void
     let onChat: () -> Void
-    @State private var query = ""
-
-    private var filtered: [Recipe] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return store.recipes }
-        return store.recipes.filter { recipe in
-            ([recipe.name] + recipe.ingredients.map(\.name)).joined(separator: " ").lowercased().contains(q)
-        }
-    }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ScreenHeader(eyebrow: "RECIPES FOR YOUR FRIDGE", title: "Cook it soon", userName: store.userName, onProfile: onProfile,
+                    // No title here: the tab bar already says Recipes. Chat and profile stay
+                    // so you can ask for or share food while cooking.
+                    ScreenHeader(userName: store.userName, onProfile: onProfile,
                                  onChat: onChat, unread: store.unreadChatCount)
                         .padding(.horizontal, 18)
                         .padding(.bottom, 16)
     
                     // Pick ingredients to cook with
                     VStack(alignment: .leading, spacing: 10) {
-                        sectionTitle("Pick what to cook with", trailing: selected.isEmpty ? nil : "\(selected.count) picked")
                         if store.visibleFoods.isEmpty {
                             Text("Your fridge is empty")
                                 .font(AppFont.hand(16))
                                 .foregroundStyle(Color(hex: 0x5F7770))
                                 .padding(.vertical, 6)
                         } else {
-                            Text("Tap ingredients, then make recipes that use all of them.")
-                                .font(AppFont.rounded(11, .semibold))
-                                .foregroundStyle(Color(hex: 0x5F7770))
-                            if !store.expiringFoods.isEmpty {
-                                pickRow("USE THESE FIRST", foods: store.expiringFoods)
-                            }
-                            let fresh = store.visibleFoods.filter { $0.freshness == .fresh }
-                            if !fresh.isEmpty {
-                                pickRow("ALSO IN YOUR FRIDGE", foods: fresh)
-                            }
+                            // Everything I can use, soonest to expire first.
+                            pickRow(foods: store.visibleFoods.sorted { $0.expiry < $1.expiry })
                             // Always shown; greyed out until something is picked.
                             HStack(spacing: 8) {
                                 Button {
@@ -111,17 +95,6 @@ struct RecipesView: View {
                             }
                         }
     
-                        HStack(spacing: 7) {
-                            Image(systemName: "sparkles").font(.system(size: 14))
-                            TextField("Search recipes or ingredients", text: $query)
-                                .font(AppFont.rounded(13, .semibold))
-                        }
-                        .foregroundStyle(Palette.ink)
-                        .padding(.horizontal, 11)
-                        .frame(height: 42)
-                        .background(RoundedRectangle(cornerRadius: 13).fill(.white))
-                        .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color(hex: 0xB8C4BF), lineWidth: 1.5))
-    
                         if store.recipesLoading && store.recipes.isEmpty {
                             VStack(spacing: 10) {
                                 ProgressView().tint(Palette.ink)
@@ -145,10 +118,10 @@ struct RecipesView: View {
                             .padding(.vertical, 20)
                         }
     
-                        ForEach(filtered) { recipe in
+                        ForEach(store.recipes) { recipe in
                             let card = Button { path.append(.detail(recipe)) } label: { RecipeCard(recipe: recipe) }
                                 .buttonStyle(.plain)
-                            if recipe.id == filtered.first?.id {
+                            if recipe.id == store.recipes.first?.id {
                                 card.tutorialTarget(.recipeCard)
                             } else {
                                 card
@@ -192,12 +165,8 @@ struct RecipesView: View {
         return "Made with " + names.joined(separator: ", ")
     }
 
-    private func pickRow(_ title: String, foods: [Food]) -> some View {
+    private func pickRow(foods: [Food]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(AppFont.rounded(9, .black))
-                .tracking(1)
-                .foregroundStyle(Color(hex: 0x5F7770))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 14) {
                     ForEach(foods) { food in
@@ -233,16 +202,6 @@ struct RecipesView: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 6)
-            }
-        }
-    }
-
-    private func sectionTitle(_ title: String, trailing: String?) -> some View {
-        HStack {
-            Text(title).font(AppFont.rounded(16, .black))
-            Spacer()
-            if let trailing {
-                Text(trailing).font(AppFont.rounded(11, .black)).foregroundStyle(Color(hex: 0x71827D))
             }
         }
     }

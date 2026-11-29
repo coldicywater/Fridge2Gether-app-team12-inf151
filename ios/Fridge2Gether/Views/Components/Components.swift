@@ -147,7 +147,7 @@ struct StickerBlob: Shape {
 
 struct ScreenHeader: View {
     var eyebrow: String? = nil
-    let title: String
+    var title: String? = nil
     let userName: String
     let onProfile: () -> Void
     /// Fridge group chat. Hidden when nil.
@@ -164,9 +164,11 @@ struct ScreenHeader: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 if let eyebrow { Text(eyebrow).eyebrowStyle() }
-                Text(title)
-                    .font(AppFont.rounded(30, .black))
-                    .tracking(-1.2)
+                if let title {
+                    Text(title)
+                        .font(AppFont.rounded(30, .black))
+                        .tracking(-1.2)
+                }
             }
             Spacer()
             if let onChat {
