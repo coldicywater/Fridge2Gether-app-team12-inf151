@@ -32,7 +32,6 @@ struct MainView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: showsNav ? BottomNav.reservedHeight : 0) }
 
             if showsNav {
                 BottomNav(tab: $tab, onScan: { scanning = true })
@@ -203,6 +202,9 @@ struct HomeView: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
             }
+            // Room under the content for the floating bottom nav, so everything can scroll above it.
+            // (A safe-area inset outside the NavigationStack didn't reach this scroll view.)
+            .contentMargins(.bottom, BottomNav.reservedHeight, for: .scrollContent)
             .guideAutoScroll(proxy)
         }
         .background(ScreenBackground())

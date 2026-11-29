@@ -126,6 +126,8 @@ struct RecipesView: View {
                 .padding(.top, 8)
                 .foregroundStyle(Palette.ink)
             }
+            // Room under the list for the floating bottom nav, so the last card can scroll above it.
+            .contentMargins(.bottom, BottomNav.reservedHeight, for: .scrollContent)
             .guideAutoScroll(proxy)
         }
         .background(ScreenBackground())
