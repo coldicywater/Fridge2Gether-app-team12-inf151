@@ -283,6 +283,8 @@ struct DetectedItem: Identifiable {
     var sharing: Sharing = .justMe
     var sharedWith: [String] = []
     var sticker: UIImage?
+    /// The tour's practice banana. Removed again when the tour ends.
+    var isPractice = false
 
     /// What gets saved. The unit is stored in its plural form ("apples"), so the label
     /// still reads right after some are used ("1 apple" → shown singular automatically).

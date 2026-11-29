@@ -503,6 +503,7 @@ final class AppStore {
         guard let fridge else { return }
         let batch = db.batch()
         var newIds: [String] = []
+        var practiceIds: [String] = []
         for item in items where !item.name.trimmingCharacters(in: .whitespaces).isEmpty {
             let quantity = item.parsedQuantity
             let food = Food(
@@ -520,14 +521,16 @@ final class AppStore {
             )
             let ref = foodsRef(fridge.id).document()
             newIds.append(ref.documentID)
+            if item.isPractice { practiceIds.append(ref.documentID) }
             try batch.setData(from: food, forDocument: ref)
         }
         try await batch.commit()
         justAddedFoodIds = newIds
+        if !practiceIds.isEmpty { rememberPracticeFoods(practiceIds, in: fridge.id) }
         guideEvent(.foodsSaved)
-        // Only food shared with everyone is announced, so private items stay private.
+        // Only food shared with everyone is announced, so private items stay private (the practice banana never is).
         let shared = items
-            .filter { $0.sharing == .everyone }
+            .filter { $0.sharing == .everyone && !$0.isPractice }
             .map { $0.name.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
         if !shared.isEmpty && !roommates.isEmpty {
@@ -856,6 +859,7 @@ final class AppStore {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(800))
             guard guideIndex == nil, !UserDefaults.standard.bool(forKey: Guide.doneKey) else { return }
+            await removePracticeFoods()
             withAnimation { guideIndex = 0 }
         }
     }
@@ -866,6 +870,7 @@ final class AppStore {
         Task { @MainActor in
             // Let the profile sheet close first.
             try? await Task.sleep(for: .milliseconds(500))
+            await removePracticeFoods()
             withAnimation { guideIndex = 0 }
         }
     }
@@ -932,6 +937,38 @@ final class AppStore {
         guideNote = nil
         UserDefaults.standard.set(true, forKey: Guide.doneKey)
         withAnimation { guideIndex = nil }
+        Task { await removePracticeFoods() }
+    }
+
+    // MARK: Practice banana
+    // The tour saves a real banana so the fridge tips have something to point at.
+    // It's deleted when the tour ends (done or skipped), and at the next tour start
+    // in case the app was closed halfway. Stored as "fridgeId/foodId".
+
+    private static let practiceKey = "guide.practiceFoods"
+
+    private func rememberPracticeFoods(_ ids: [String], in fridgeId: String) {
+        var saved = UserDefaults.standard.stringArray(forKey: Self.practiceKey) ?? []
+        saved += ids.map { "\(fridgeId)/\($0)" }
+        UserDefaults.standard.set(saved, forKey: Self.practiceKey)
+    }
+
+    func removePracticeFoods() async {
+        let saved = UserDefaults.standard.stringArray(forKey: Self.practiceKey) ?? []
+        guard !saved.isEmpty else { return }
+        var left: [String] = []
+        for entry in saved {
+            let parts = entry.split(separator: "/").map(String.init)
+            guard parts.count == 2 else { continue }
+            do {
+                try await foodsRef(parts[0]).document(parts[1]).delete()
+                justAddedFoodIds.removeAll { $0 == parts[1] }
+                highlightedFoodIds.remove(parts[1])
+            } catch {
+                left.append(entry)   // try again next time
+            }
+        }
+        UserDefaults.standard.set(left, forKey: Self.practiceKey)
     }
 
     /// The app calls this when the user does something. Moves the tour on when it's the action

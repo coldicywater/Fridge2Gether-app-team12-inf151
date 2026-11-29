@@ -194,7 +194,8 @@ struct ScanFlowView: View {
                 expiry: Calendar.current.date(byAdding: .day, value: 5, to: today) ?? today,
                 amount: 1,
                 unit: "bananas",
-                sticker: ImageProcessor.onWhite(banana)
+                sticker: ImageProcessor.onWhite(banana),
+                isPractice: true
             )]
             stage = .review
             store.guideEvent(.photoTaken)
