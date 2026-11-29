@@ -29,16 +29,14 @@ struct RecipeDetailView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    RecipeArt(recipe: recipe, emojiSize: 96)
-                        .frame(height: 245)
+                    RecipeArt(recipe: recipe, emojiSize: 52)
+                        .frame(height: 140)
                         .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink).frame(height: 3) }
     
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("MADE FOR YOUR FRIDGE").eyebrowStyle()
                         Text(recipe.name)
-                            .font(AppFont.rounded(28, .black))
-                            .padding(.top, 2)
-                            .padding(.bottom, 9)
+                            .font(AppFont.rounded(26, .black))
+                            .padding(.bottom, 8)
                         HStack(spacing: 9) {
                             metaChip(icon: "clock", text: "\(recipe.minutes) min")
                             metaChip(icon: "person.2", text: "\(recipe.servings) servings")
@@ -82,7 +80,7 @@ struct RecipeDetailView: View {
                                 .padding(.top, 8)
                         }
                     }
-                    .padding(EdgeInsets(top: 18, leading: 20, bottom: 20, trailing: 20))
+                    .padding(EdgeInsets(top: 16, leading: 20, bottom: 20, trailing: 20))
                 }
                 .foregroundStyle(Palette.ink)
             }
@@ -99,8 +97,8 @@ struct RecipeDetailView: View {
     private func heading(_ text: String) -> some View {
         Text(text)
             .font(AppFont.rounded(16, .black))
-            .padding(.top, 22)
-            .padding(.bottom, 9)
+            .padding(.top, 20)
+            .padding(.bottom, 8)
     }
 
     private func metaChip(icon: String, text: String) -> some View {
