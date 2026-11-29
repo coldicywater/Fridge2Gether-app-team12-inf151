@@ -27,8 +27,9 @@ struct ChatView: View {
             } else {
                 messageList
             }
+            // Fixed at the bottom; messages stop above it instead of scrolling underneath.
+            inputBar
         }
-        .safeAreaInset(edge: .bottom) { inputBar }
         .background(ScreenBackground())
         .foregroundStyle(Palette.ink)
         .onAppear { store.markChatRead() }
@@ -228,7 +229,12 @@ struct ChatView: View {
         .padding(.horizontal, 14)
         .padding(.top, 10)
         .padding(.bottom, 8)
-        .background(Palette.cream.overlay(alignment: .top) { Rectangle().fill(Palette.ink).frame(height: 2) })
+        .background(alignment: .top) {
+            // Solid all the way down to the bottom edge of the screen.
+            Palette.cream
+                .ignoresSafeArea(edges: .bottom)
+                .overlay(alignment: .top) { Rectangle().fill(Palette.ink).frame(height: 2) }
+        }
     }
 
     private func send() {
