@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "5 ITEMS FOUND · Review & Edit". Tap a sticker to edit it, then add everything at once.
+/// Review & Edit. Tap a sticker to edit it, then add everything at once.
 struct ReviewEditView: View {
     @Environment(AppStore.self) private var store
     @Binding var items: [DetectedItem]
@@ -11,6 +11,7 @@ struct ReviewEditView: View {
     @State private var activeIndex = 0
     @State private var saving = false
     @State private var errorText: String?
+    @FocusState private var nameFocused: Bool
 
     private var safeIndex: Int { min(activeIndex, max(items.count - 1, 0)) }
 
@@ -72,6 +73,10 @@ struct ReviewEditView: View {
         }
         // The tour's Name tip won't go on until a name is typed.
         .onAppear { store.guideNameMissing = validCount == 0 }
+        // Tour's Name tip with no name yet: open the keyboard on the name box right away.
+        .onChange(of: store.guideIndex) {
+            if store.guideStep?.needsName == true, validCount == 0 { nameFocused = true }
+        }
         .onDisappear { store.guideNameMissing = false }
     }
 
@@ -142,6 +147,7 @@ struct ReviewEditView: View {
             VStack(alignment: .leading, spacing: 5) {
                 FieldLabel(text: "Food name")
                 TextField("e.g. Avocado", text: item.name)
+                    .focused($nameFocused)
                     .textInputAutocapitalization(.words)
                     .fieldStyle()
             }

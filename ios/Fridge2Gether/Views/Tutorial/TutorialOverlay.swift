@@ -249,7 +249,7 @@ private struct GuideOverlay: View {
                 .map { $0.offsetBy(dx: -bounds.minX, dy: -bounds.minY).insetBy(dx: -7, dy: -7) }
             ZStack {
                 if hole != nil || step.showWithoutTarget {
-                    dim(hole)
+                    dim(hole, in: geo.size)
                     if let hole {
                         Spotlight(hole: hole, outlineOnly: true)
                             .stroke(Palette.yellow, lineWidth: 3)
@@ -273,14 +273,22 @@ private struct GuideOverlay: View {
     }
 
     @ViewBuilder
-    private func dim(_ hole: CGRect?) -> some View {
+    private func dim(_ hole: CGRect?, in size: CGSize) -> some View {
         let shape = Spotlight(hole: hole).fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
-        if step.needsName {
-            // The highlighted name box stays tappable so you can type; tapping elsewhere
-            // only moves on once there's a name.
-            shape
-                .contentShape(Spotlight(hole: hole), eoFill: true)
-                .onTapGesture { if !store.guideNameMissing { store.guideNext() } }
+        if step.needsName, let hole {
+            // The highlighted name box has to stay typeable. Only the four dark strips around it
+            // catch taps (an even-odd hit shape still swallowed taps in the hole), and tapping
+            // them only moves on once there's a name.
+            ZStack(alignment: .topLeading) {
+                shape.allowsHitTesting(false)
+                ForEach(Array(Self.strips(around: hole, in: size).enumerated()), id: \.offset) { _, strip in
+                    Color.black.opacity(0.001)
+                        .frame(width: strip.width, height: strip.height)
+                        .offset(x: strip.minX, y: strip.minY)
+                        .onTapGesture { if !store.guideNameMissing { store.guideNext() } }
+                }
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
         } else if step.waitFor == nil {
             // Tap anywhere for the next tip.
             shape
@@ -377,6 +385,20 @@ extension GuideOverlay {
         .foregroundStyle(Palette.ink.opacity(enabled ? 1 : 0.2))
         .disabled(!enabled)
         .accessibilityLabel(label)
+    }
+}
+
+extension GuideOverlay {
+    /// The screen minus the hole, as four rectangles: above, below, left and right of it.
+    static func strips(around hole: CGRect, in size: CGSize) -> [CGRect] {
+        let h = hole.intersection(CGRect(origin: .zero, size: size))
+        guard !h.isNull else { return [CGRect(origin: .zero, size: size)] }
+        return [
+            CGRect(x: 0, y: 0, width: size.width, height: h.minY),
+            CGRect(x: 0, y: h.maxY, width: size.width, height: size.height - h.maxY),
+            CGRect(x: 0, y: h.minY, width: h.minX, height: h.height),
+            CGRect(x: h.maxX, y: h.minY, width: size.width - h.maxX, height: h.height),
+        ].filter { $0.width > 0 && $0.height > 0 }
     }
 }
 
