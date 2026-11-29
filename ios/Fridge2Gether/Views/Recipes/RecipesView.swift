@@ -48,45 +48,48 @@ struct RecipesView: View {
             .overlay(alignment: .top) { Rectangle().fill(Palette.ink).frame(height: 2) }
             .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink).frame(height: 2) }
 
+            // Heading stays put too; only the recipe cards scroll.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(focusTitle)
+                        .font(AppFont.rounded(16, .black))
+                        .lineLimit(2)
+                    Spacer()
+                    Button {
+                        Task { await store.refreshRecipes() }
+                    } label: {
+                        Label("New ideas", systemImage: "arrow.clockwise")
+                            .font(AppFont.rounded(11, .black))
+                            .foregroundStyle(Palette.muted)
+                            .padding(.vertical, 4)
+                    }
+                    .tutorialTarget(.recipeRefresh)
+                    .disabled(store.recipesLoading)
+                }
+                if !store.recipesFocus.isEmpty {
+                    Button {
+                        Task { await store.clearRecipeFocus() }
+                    } label: {
+                        Label("Show ideas for the whole fridge", systemImage: "xmark.circle")
+                            .font(AppFont.rounded(11, .black))
+                            .foregroundStyle(Palette.sharedText)
+                    }
+                    .disabled(store.recipesLoading)
+                }
+                if store.recipesLoading && !store.recipes.isEmpty {
+                    HStack(spacing: 8) {
+                        ProgressView().tint(Palette.ink)
+                        Text("Making new recipes...")
+                            .font(AppFont.rounded(12, .bold))
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
+            }
+            .padding(EdgeInsets(top: 15, leading: 18, bottom: 4, trailing: 18))
+
             ScrollViewReader { proxy in
                 ScrollView {
-                    // Made for your fridge
                     VStack(alignment: .leading, spacing: 11) {
-                        HStack {
-                            Text(focusTitle)
-                                .font(AppFont.rounded(16, .black))
-                                .lineLimit(2)
-                            Spacer()
-                            Button {
-                                Task { await store.refreshRecipes() }
-                            } label: {
-                                Label("New ideas", systemImage: "arrow.clockwise")
-                                    .font(AppFont.rounded(11, .black))
-                                    .foregroundStyle(Palette.muted)
-                                    .padding(.vertical, 4)
-                            }
-                            .tutorialTarget(.recipeRefresh)
-                            .disabled(store.recipesLoading)
-                        }
-                        if !store.recipesFocus.isEmpty {
-                            Button {
-                                Task { await store.clearRecipeFocus() }
-                            } label: {
-                                Label("Show ideas for the whole fridge", systemImage: "xmark.circle")
-                                    .font(AppFont.rounded(11, .black))
-                                    .foregroundStyle(Palette.sharedText)
-                            }
-                            .disabled(store.recipesLoading)
-                        }
-                        if store.recipesLoading && !store.recipes.isEmpty {
-                            HStack(spacing: 8) {
-                                ProgressView().tint(Palette.ink)
-                                Text("Making new recipes...")
-                                    .font(AppFont.rounded(12, .bold))
-                                    .foregroundStyle(Palette.muted)
-                            }
-                        }
-
                         if store.recipesLoading && store.recipes.isEmpty {
                             VStack(spacing: 10) {
                                 ProgressView().tint(Palette.ink)
@@ -121,7 +124,7 @@ struct RecipesView: View {
                         }
                         .opacity(store.recipesLoading ? 0.5 : 1)
                     }
-                    .padding(EdgeInsets(top: 15, leading: 18, bottom: 20, trailing: 18))
+                    .padding(EdgeInsets(top: 8, leading: 18, bottom: 20, trailing: 18))
                 }
                 // Room under the list for the floating bottom nav, so the last card can scroll above it.
                 .contentMargins(.bottom, BottomNav.reservedHeight, for: .scrollContent)
