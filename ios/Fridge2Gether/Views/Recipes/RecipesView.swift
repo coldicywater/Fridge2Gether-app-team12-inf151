@@ -10,19 +10,11 @@ enum RecipeRoute: Hashable {
 struct RecipesView: View {
     @Environment(AppStore.self) private var store
     @Binding var path: [RecipeRoute]
-    let onProfile: () -> Void
-    let onChat: () -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    // No title here: the tab bar already says Recipes. Chat and profile stay
-                    // so you can ask for or share food while cooking.
-                    ScreenHeader(userName: store.userName, onProfile: onProfile,
-                                 onChat: onChat, unread: store.unreadChatCount)
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 16)
     
                     // Pick ingredients to cook with
                     VStack(alignment: .leading, spacing: 10) {
@@ -227,33 +219,35 @@ struct RecipeArt: View {
     }
 }
 
+/// One recipe per row, flat enough that 3 fit on screen above the camera button.
 struct RecipeCard: View {
     @Environment(AppStore.self) private var store
     let recipe: Recipe
 
     var body: some View {
         HStack(spacing: 0) {
-            RecipeArt(recipe: recipe)
-                .frame(width: 120)
+            RecipeArt(recipe: recipe, emojiSize: 34)
+                .frame(width: 84)
                 .overlay(alignment: .trailing) { Rectangle().fill(Palette.ink).frame(width: 2) }
             VStack(alignment: .leading, spacing: 6) {
-                Label("\(recipe.minutes) min", systemImage: "clock")
-                    .font(AppFont.rounded(11, .black))
-                    .foregroundStyle(Color(hex: 0x6C7E79))
-                Text(recipe.name)
-                    .font(AppFont.rounded(16, .black))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(recipe.name)
+                        .font(AppFont.rounded(15, .black))
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text("\(recipe.minutes) min")
+                        .font(AppFont.rounded(11, .black))
+                        .foregroundStyle(Color(hex: 0x6C7E79))
+                }
                 FlowTags(tags: recipe.ingredients.map { ($0.name, store.food(id: $0.foodId ?? "") != nil) })
-                Spacer(minLength: 0)
             }
-            .padding(10)
+            .padding(.horizontal, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(height: 137)
+        .frame(height: 84)
         .foregroundStyle(Palette.ink)
-        .clipShape(RoundedRectangle(cornerRadius: 19))
-        .cartoonCard(radius: 19)
+        .clipShape(RoundedRectangle(cornerRadius: 17))
+        .cartoonCard(radius: 17)
     }
 }
 

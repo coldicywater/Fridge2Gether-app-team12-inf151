@@ -25,7 +25,7 @@ struct MainView: View {
                     }
                 case .recipes:
                     NavigationStack(path: $recipesPath) {
-                        RecipesView(path: $recipesPath, onProfile: { showProfile = true }, onChat: { showChat = true })
+                        RecipesView(path: $recipesPath)
                             .navigationDestination(for: RecipeRoute.self) { route in
                                 RecipeRouteView(route: route, path: $recipesPath, onGoHome: goHome)
                             }
