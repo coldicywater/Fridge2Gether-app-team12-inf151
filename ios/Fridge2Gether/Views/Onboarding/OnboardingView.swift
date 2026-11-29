@@ -36,18 +36,7 @@ struct OnboardingView: View {
                 form
             }
         }
-        .overlay(alignment: .topLeading) {
-            if let onPreviewClose {
-                Button("Exit preview", action: onPreviewClose)
-                    .font(AppFont.rounded(13, .black))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Capsule().fill(Palette.ink))
-                    .padding(.leading, 16)
-                    .padding(.top, 6)
-            }
-        }
+        // Preview has no extra exit button: finishing the flow (any last step) closes it.
     }
 
     private var form: some View {
