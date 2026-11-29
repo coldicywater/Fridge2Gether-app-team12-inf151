@@ -57,6 +57,9 @@ export default {
         response_format: body.response_format,
         temperature: typeof body.temperature === "number" ? body.temperature : 0.4,
         max_tokens: MAX_TOKENS,
+        // No thinking step: scanning food and suggesting recipes are simple tasks,
+        // and thinking made odd photos (non-food) very slow.
+        thinking: { type: "disabled" },
         stream: false,
         user: uid,
       }),

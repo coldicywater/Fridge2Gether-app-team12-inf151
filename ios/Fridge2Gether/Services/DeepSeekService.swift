@@ -63,13 +63,14 @@ enum DeepSeekService {
           - Avoid "pieces" unless nothing else fits.
         - shelfLifeDays: how many days from today it stays good in a home fridge.
         - box: bounding box of the item as [x, y, width, height], each between 0 and 1, origin top-left.
-        - If you see no food, return {"items":[]}.
+        - If you see no food (a phone, earbuds, a cup, a person...), return {"items":[]} right away.
         """
         let content: [[String: Any]] = [
             ["type": "text", "text": prompt],
             ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(jpeg.base64EncodedString())"]],
         ]
-        let text = try await chat(messages: [["role": "user", "content": content]])
+        // Give up after 20 seconds so the user can fill it in by hand instead of waiting.
+        let text = try await chat(messages: [["role": "user", "content": content]], timeout: 20)
         let response = try decodeJSON(ScanResponse.self, from: text)
         return response.items.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
     }
@@ -130,7 +131,7 @@ enum DeepSeekService {
 
     // MARK: - Networking
 
-    private static func chat(messages: [[String: Any]]) async throws -> String {
+    private static func chat(messages: [[String: Any]], timeout: TimeInterval = 90) async throws -> String {
         guard let endpoint else {
             throw AppError.message("AI server isn't set up. Add AI_PROXY_HOST to Secrets.xcconfig.")
         }
@@ -140,7 +141,7 @@ enum DeepSeekService {
         let token = try await user.getIDToken()
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
-        request.timeoutInterval = 90
+        request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let body: [String: Any] = [
