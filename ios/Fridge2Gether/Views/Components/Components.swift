@@ -5,18 +5,32 @@ import SwiftUI
 /// The round, slightly tilted food photo with a white (or yellow/coral) ring and a name tag.
 struct StickerView: View {
     enum Size {
-        case regular, small, large
+        case regular, compact, small, large
 
         var image: CGSize {
             switch self {
             case .regular: return CGSize(width: 72, height: 67)
+            case .compact: return CGSize(width: 64, height: 60)
             case .small: return CGSize(width: 57, height: 53)
             case .large: return CGSize(width: 100, height: 96)
             }
         }
-        var ring: CGFloat { self == .small ? 4 : (self == .large ? 6 : 5) }
-        var font: CGFloat { self == .small ? 8 : 9 }
-        var width: CGFloat { self == .small ? 64 : (self == .large ? 108 : 84) }
+        var ring: CGFloat {
+            switch self {
+            case .small, .compact: return 4
+            case .regular: return 5
+            case .large: return 6
+            }
+        }
+        var font: CGFloat { self == .small || self == .compact ? 8 : 9 }
+        var width: CGFloat {
+            switch self {
+            case .small: return 64
+            case .compact: return 80
+            case .regular: return 84
+            case .large: return 108
+            }
+        }
     }
 
     let name: String

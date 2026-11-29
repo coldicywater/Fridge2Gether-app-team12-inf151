@@ -258,6 +258,7 @@ final class AppStore {
         currentFridgeId = ""
         guideIndex = nil
         justAddedFoodIds = []
+        shelfOrder = [:]
         phase = .loading
         await start(firebaseConfigured: true)
     }
@@ -390,6 +391,29 @@ final class AppStore {
 
     /// Anything expiring within 3 days that I can see.
     var expiringFoods: [Food] { visibleFoods.filter { $0.freshness != .fresh } }
+
+    // MARK: Shelf layout
+    // Drag-to-rearrange order for each shelf. Saved on this phone only, so each roommate keeps their own layout.
+    // Food not in the saved order (newly added) goes at the end.
+
+    private static let shelfOrderKey = "shelfOrder"
+    private var shelfOrder: [String: [String]] =
+        UserDefaults.standard.dictionary(forKey: AppStore.shelfOrderKey) as? [String: [String]] ?? [:]
+
+    private func shelfKey(_ shelf: FridgeCategory) -> String { "\(currentFridgeId)|\(shelf.rawValue)" }
+
+    func arranged(_ foods: [Food], on shelf: FridgeCategory) -> [Food] {
+        guard let order = shelfOrder[shelfKey(shelf)], !order.isEmpty else { return foods }
+        var rank: [String: Int] = [:]
+        for (i, id) in order.enumerated() where rank[id] == nil { rank[id] = i }
+        let placed = foods.filter { rank[$0.id] != nil }.sorted { rank[$0.id]! < rank[$1.id]! }
+        return placed + foods.filter { rank[$0.id] == nil }
+    }
+
+    func setShelfOrder(_ ids: [String], on shelf: FridgeCategory) {
+        shelfOrder[shelfKey(shelf)] = ids
+        UserDefaults.standard.set(shelfOrder, forKey: AppStore.shelfOrderKey)
+    }
 
     func foods(in category: FridgeCategory) -> [Food] {
         switch category {

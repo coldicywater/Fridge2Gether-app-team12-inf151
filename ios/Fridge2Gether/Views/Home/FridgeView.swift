@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The blue fridge. Living alone it has one Personal shelf; with roommates, Personal and Shared.
 /// There's no Almost Expired shelf: the red/yellow sticker ring and the expiry notification cover that.
@@ -7,16 +8,22 @@ struct FridgeView: View {
     let onFood: (Food) -> Void
     let onCategory: (FridgeCategory) -> Void
 
+    /// The food being dragged to a new spot (long press, then drag).
+    @State private var dragging: String?
+
+    /// Two shelves (with roommates): smaller stickers so 6 fit without scrolling.
+    private var split: Bool { !store.roommates.isEmpty }
+
     var body: some View {
         // The fridge is the same size alone or with roommates.
         // Alone: one Personal shelf fills it. With roommates: Personal and Shared split it evenly.
         // Both shelves show food in rows of 3 and scroll vertically.
         VStack(spacing: 7) {
-            zone(.personal, foods: store.personalFoods,
+            zone(.personal, foods: store.arranged(store.personalFoods, on: .personal),
                  fill: Palette.shelfWhite, titleColor: Palette.ink)
                 .frame(maxHeight: .infinity)
-            if !store.roommates.isEmpty {
-                zone(.shared, foods: store.sharedFoods,
+            if split {
+                zone(.shared, foods: store.arranged(store.sharedFoods, on: .shared),
                      fill: Palette.sharedGreen, titleColor: Palette.sharedText)
                     .frame(maxHeight: .infinity)
             }
@@ -24,6 +31,11 @@ struct FridgeView: View {
         .frame(height: 440)
         .padding(EdgeInsets(top: 15, leading: 15, bottom: 22, trailing: 15))
         .frame(maxWidth: 330)
+        // Dropping anywhere else on the fridge ends the drag too.
+        .onDrop(of: [.text], isTargeted: nil) { _ in
+            dragging = nil
+            return true
+        }
         .background(
             RoundedRectangle(cornerRadius: 24)
                 .stroke(Color.white.opacity(0.55), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
@@ -54,21 +66,32 @@ struct FridgeView: View {
     }
 
     private var tourFoodId: String? {
-        let shown = store.personalFoods + store.sharedFoods
+        let shown = store.arranged(store.personalFoods, on: .personal) + store.arranged(store.sharedFoods, on: .shared)
         if let added = shown.first(where: { store.justAddedFoodIds.contains($0.id) }) { return added.id }
         return shown.first?.id
     }
 
     @ViewBuilder
-    private func sticker(_ food: Food) -> some View {
+    private func sticker(_ food: Food, on shelf: FridgeCategory, shelfFoods: [Food]) -> some View {
         let button = Button { onFood(food) } label: {
             StickerView(
                 food: food,
+                size: split ? .compact : .regular,
                 highlighted: store.highlightedFoodIds.contains(food.id),
                 badge: food.ownerId != store.uid ? food.ownerName : nil
             )
         }
         .buttonStyle(.plain)
+        .opacity(dragging == food.id ? 0.3 : 1)
+        // Long press and drag to rearrange, like apps on the home screen.
+        .onDrag {
+            dragging = food.id
+            return NSItemProvider(object: food.id as NSString)
+        } preview: {
+            StickerView(food: food, size: split ? .compact : .regular)
+        }
+        .onDrop(of: [.text], delegate: ShelfDropDelegate(
+            target: food.id, shelf: shelf, shelfFoods: shelfFoods, dragging: $dragging, store: store))
         // The tour points at the food you just added, or else the first food on the top shelf.
         if food.id == tourFoodId {
             button.tutorialTarget(.food)
@@ -103,12 +126,13 @@ struct FridgeView: View {
                 .padding(.top, 6)
 
                 ScrollView(.vertical, showsIndicators: false) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 12) {
-                        ForEach(foods) { food in sticker(food) }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3),
+                              spacing: split ? 8 : 12) {
+                        ForEach(foods) { food in sticker(food, on: category, shelfFoods: foods) }
                     }
                     .padding(.horizontal, 6)
-                    .padding(.top, 10)
-                    .padding(.bottom, 16)
+                    .padding(.top, split ? 6 : 10)
+                    .padding(.bottom, split ? 8 : 16)
                 }
                 .padding(.bottom, 7)
             }
@@ -122,9 +146,40 @@ struct FridgeView: View {
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: 15))
+        .onDrop(of: [.text], isTargeted: nil) { _ in
+            dragging = nil
+            return true
+        }
         .tutorialTarget(category == .shared ? .sharedShelf : .personalShelf)
         .onTapGesture { onCategory(category) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(category.title), \(foods.count) items")
+    }
+}
+
+/// Moves the dragged food into the spot it's hovering over, on the same shelf.
+private struct ShelfDropDelegate: DropDelegate {
+    let target: String
+    let shelf: FridgeCategory
+    let shelfFoods: [Food]
+    @Binding var dragging: String?
+    let store: AppStore
+
+    func dropEntered(info: DropInfo) {
+        guard let dragged = dragging, dragged != target else { return }
+        var ids = shelfFoods.map(\.id)
+        // Food from the other shelf stays where it is.
+        guard let from = ids.firstIndex(of: dragged), let to = ids.firstIndex(of: target) else { return }
+        withAnimation(.spring(duration: 0.25)) {
+            ids.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+            store.setShelfOrder(ids, on: shelf)
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        dragging = nil
+        return true
     }
 }
