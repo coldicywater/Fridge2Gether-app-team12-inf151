@@ -167,13 +167,13 @@ struct HomeView: View {
                                  onChat: onChat, unread: store.unreadChatCount)
                         .padding(.bottom, 4)
     
+                    // One banner slot above the fridge, so the fridge never gets pushed down.
+                    // A roommate's share takes the slot first; "Expiring soon" comes back after.
                     if let offer = store.activeOffer {
                         OfferBanner(offer: offer, onView: {
                             if let food = store.food(id: offer.foodId) { onFood(food) }
                         })
-                    }
-    
-                    if store.visibleFoods.isEmpty {
+                    } else if store.visibleFoods.isEmpty {
                         // Tapping the box opens the camera.
                         Button(action: onScan) {
                             HStack(spacing: 9) {
@@ -238,56 +238,62 @@ struct ExpiringWarning: View {
     }
 }
 
-/// "Alex shared oat milk with you!" / "Food rescued!"
+/// "Carrie shared / Lactaid milk  [Take] ✕", or "Alice took your / Lactaid milk  ✕".
+/// Same height as the Expiring soon banner, since it takes that banner's place.
 struct OfferBanner: View {
     @Environment(AppStore.self) private var store
     let offer: Offer
     let onView: () -> Void
 
     private var incoming: Bool { offer.claimedById == nil }
+    private var person: String { incoming ? offer.fromName : offer.claimedByName ?? "A roommate" }
 
     var body: some View {
-        HStack(spacing: 9) {
-            Text(String((incoming ? offer.fromName : offer.claimedByName ?? "R").prefix(1)).uppercased())
+        HStack(spacing: 11) {
+            Text(String(person.prefix(1)).uppercased())
                 .font(AppFont.rounded(15, .black))
                 .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
+                .frame(width: 42, height: 42)
                 .background(Circle().fill(Color(hex: 0xDD8D66)))
                 .overlay(Circle().stroke(Palette.ink, lineWidth: 2))
-            VStack(alignment: .leading, spacing: 2) {
-                if incoming {
-                    Text("\(offer.fromName) shared \(offer.foodName.lowercased()) with you!")
-                        .font(AppFont.rounded(13, .black))
-                    Text("It expires soon. Tap to view.").font(AppFont.rounded(11, .semibold)).foregroundStyle(Palette.muted)
-                } else {
-                    Text("Food rescued!").font(AppFont.rounded(13, .black))
-                    Text("\(offer.claimedByName ?? "A roommate") took your \(offer.foodName.lowercased()).")
-                        .font(AppFont.rounded(11, .semibold)).foregroundStyle(Palette.muted)
-                }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(incoming ? "\(person) shared" : "\(person) took your")
+                    .font(AppFont.rounded(11, .bold))
+                    .foregroundStyle(Palette.muted)
+                Text(offer.foodName)
+                    .font(AppFont.rounded(15, .black))
             }
-            .lineLimit(2)
+            .lineLimit(1)
             Spacer(minLength: 4)
             if incoming {
-                Button("I'll Take It") { Task { await store.claim(offer) } }
-                    .font(AppFont.rounded(11, .black))
+                Button("Take") { Task { await store.claim(offer) } }
+                    .font(AppFont.rounded(12, .black))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 11).fill(Color(hex: 0x72B88A)))
-                    .overlay(RoundedRectangle(cornerRadius: 11).stroke(Palette.ink, lineWidth: 2))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(Color(hex: 0x72B88A)))
+                    .overlay(Capsule().stroke(Palette.ink, lineWidth: 2))
             }
             Button {
                 Task { await store.dismiss(offer) }
             } label: {
-                Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.muted)
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Palette.muted)
+                    .frame(width: 28, height: 40)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Dismiss")
         }
         .foregroundStyle(Palette.ink)
-        .padding(11)
-        .cartoonCard(fill: incoming ? Color(hex: 0xFFF2C9) : Color(hex: 0xD9EFD5), radius: 18)
+        .padding(.leading, 13)
+        .padding(.trailing, 6)
+        .frame(height: 64)
+        .cartoonCard(fill: incoming ? Color(hex: 0xFFF2C9) : Color(hex: 0xD9EFD5), radius: 19)
         .contentShape(Rectangle())
         .onTapGesture { if incoming { onView() } }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(incoming ? "\(person) shared \(offer.foodName) with you" : "\(person) took your \(offer.foodName)")
     }
 }
 
