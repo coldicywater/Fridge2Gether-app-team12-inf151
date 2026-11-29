@@ -12,44 +12,44 @@ struct RecipesView: View {
     @Binding var path: [RecipeRoute]
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-    
-                    // Pick ingredients to cook with
-                    VStack(alignment: .leading, spacing: 10) {
-                        if store.visibleFoods.isEmpty {
-                            Text("Your fridge is empty")
-                                .font(AppFont.hand(16))
-                                .foregroundStyle(Color(hex: 0x5F7770))
-                                .padding(.vertical, 6)
-                        } else {
-                            // Everything I can use, soonest to expire first.
-                            pickRow(foods: store.visibleFoods.sorted { $0.expiry < $1.expiry })
-                            // Always shown; greyed out until something is picked.
-                            HStack(spacing: 8) {
-                                Button {
-                                    Task { await store.makeRecipes(with: selectedInOrder) }
-                                } label: {
-                                    Label(makeLabel, systemImage: "sparkles")
-                                }
-                                .buttonStyle(PrimaryButtonStyle())
-                                .disabled(selected.isEmpty || store.recipesLoading)
-                                .tutorialTarget(.recipeMake)
-                                Button("Clear") { store.recipeSelection = [] }
-                                    .buttonStyle(SecondaryButtonStyle())
-                                    .frame(width: 84)
-                                    .disabled(selected.isEmpty)
-                            }
-                            .padding(.top, 2)
+        // The ingredient picker stays put; only the ideas below it scroll.
+        VStack(spacing: 0) {
+            // Pick ingredients to cook with
+            VStack(alignment: .leading, spacing: 10) {
+                if store.visibleFoods.isEmpty {
+                    Text("Your fridge is empty")
+                        .font(AppFont.hand(16))
+                        .foregroundStyle(Color(hex: 0x5F7770))
+                        .padding(.vertical, 6)
+                } else {
+                    // Everything I can use, soonest to expire first.
+                    pickRow(foods: store.visibleFoods.sorted { $0.expiry < $1.expiry })
+                    // Always shown; greyed out until something is picked.
+                    HStack(spacing: 8) {
+                        Button {
+                            Task { await store.makeRecipes(with: selectedInOrder) }
+                        } label: {
+                            Label(makeLabel, systemImage: "sparkles")
                         }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(selected.isEmpty || store.recipesLoading)
+                        .tutorialTarget(.recipeMake)
+                        Button("Clear") { store.recipeSelection = [] }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .frame(width: 84)
+                            .disabled(selected.isEmpty)
                     }
-                    .padding(EdgeInsets(top: 13, leading: 18, bottom: 12, trailing: 18))
-                    .tutorialTarget(.recipePick)
-                    .background(Color(hex: 0xDFF1EA))
-                    .overlay(alignment: .top) { Rectangle().fill(Palette.ink).frame(height: 2) }
-                    .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink).frame(height: 2) }
-    
+                    .padding(.top, 2)
+                }
+            }
+            .padding(EdgeInsets(top: 13, leading: 18, bottom: 12, trailing: 18))
+            .tutorialTarget(.recipePick)
+            .background(Color(hex: 0xDFF1EA))
+            .overlay(alignment: .top) { Rectangle().fill(Palette.ink).frame(height: 2) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink).frame(height: 2) }
+
+            ScrollViewReader { proxy in
+                ScrollView {
                     // Made for your fridge
                     VStack(alignment: .leading, spacing: 11) {
                         HStack {
@@ -86,7 +86,7 @@ struct RecipesView: View {
                                     .foregroundStyle(Palette.muted)
                             }
                         }
-    
+
                         if store.recipesLoading && store.recipes.isEmpty {
                             VStack(spacing: 10) {
                                 ProgressView().tint(Palette.ink)
@@ -109,7 +109,7 @@ struct RecipesView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 20)
                         }
-    
+
                         ForEach(store.recipes) { recipe in
                             let card = Button { path.append(.detail(recipe)) } label: { RecipeCard(recipe: recipe) }
                                 .buttonStyle(.plain)
@@ -123,13 +123,13 @@ struct RecipesView: View {
                     }
                     .padding(EdgeInsets(top: 15, leading: 18, bottom: 20, trailing: 18))
                 }
-                .padding(.top, 8)
-                .foregroundStyle(Palette.ink)
+                // Room under the list for the floating bottom nav, so the last card can scroll above it.
+                .contentMargins(.bottom, BottomNav.reservedHeight, for: .scrollContent)
+                .guideAutoScroll(proxy)
             }
-            // Room under the list for the floating bottom nav, so the last card can scroll above it.
-            .contentMargins(.bottom, BottomNav.reservedHeight, for: .scrollContent)
-            .guideAutoScroll(proxy)
         }
+        .padding(.top, 8)
+        .foregroundStyle(Palette.ink)
         .background(ScreenBackground())
         .toolbar(.hidden, for: .navigationBar)
         .task { await store.loadRecipesIfNeeded() }
