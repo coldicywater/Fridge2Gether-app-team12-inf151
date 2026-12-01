@@ -72,22 +72,27 @@ struct FridgeView: View {
     }
 
     private func sticker(_ food: Food, on shelf: FridgeCategory, shelfFoods: [Food]) -> some View {
-        Button { onFood(food) } label: {
+        let size: StickerView.Size = split ? .compact : .regular
+        let badge = food.ownerId != store.uid ? food.ownerName : nil
+        return Button { onFood(food) } label: {
             StickerView(
                 food: food,
-                size: split ? .compact : .regular,
+                size: size,
                 highlighted: store.highlightedFoodIds.contains(food.id),
-                badge: food.ownerId != store.uid ? food.ownerName : nil
+                badge: badge
             )
         }
         .buttonStyle(.plain)
         .opacity(dragging == food.id ? 0.3 : 1)
+        // Keep the lifted sticker round (the system otherwise lifts it on a white square).
+        .contentShape(.dragPreview, StickerDragShape(size: size, badge: badge != nil))
         // Long press and drag to rearrange, like apps on the home screen.
         .onDrag {
             dragging = food.id
             return NSItemProvider(object: food.id as NSString)
         } preview: {
-            StickerView(food: food, size: split ? .compact : .regular)
+            StickerView(food: food, size: size, showLabel: false, badge: badge)
+                .contentShape(.dragPreview, StickerDragShape(size: size, badge: badge != nil))
         }
         .onDrop(of: [.text], delegate: ShelfDropDelegate(
             target: food.id, shelf: shelf, shelfFoods: shelfFoods, dragging: $dragging, store: store))

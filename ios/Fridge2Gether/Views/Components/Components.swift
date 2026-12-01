@@ -142,6 +142,24 @@ struct StickerBlob: Shape {
     }
 }
 
+/// The round sticker inside a StickerView (plus its roommate badge), without the name label.
+/// Used as the drag preview shape so a dragged food stays round instead of turning into a white square.
+struct StickerDragShape: Shape {
+    let size: StickerView.Size
+    var badge = false
+
+    func path(in rect: CGRect) -> Path {
+        let image = size.image
+        let blob = CGRect(x: rect.midX - image.width / 2, y: rect.minY, width: image.width, height: image.height)
+        var p = StickerBlob().path(in: blob.insetBy(dx: -1, dy: -1))
+        if badge {
+            // Matches the badge overlay in StickerView: 20pt circle at the top right, offset (4, -2).
+            p.addEllipse(in: CGRect(x: blob.maxX + 4 - 20, y: blob.minY - 2, width: 20, height: 20).insetBy(dx: -1, dy: -1))
+        }
+        return p
+    }
+}
+
 // MARK: - Header
 
 struct ScreenHeader: View {
