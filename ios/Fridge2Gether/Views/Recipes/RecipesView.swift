@@ -114,13 +114,14 @@ struct RecipesView: View {
                         }
 
                         ForEach(store.recipes) { recipe in
-                            let card = Button { path.append(.detail(recipe)) } label: { RecipeCard(recipe: recipe) }
+                            // Tour marker in the background so the card keeps its identity (see FridgeView).
+                            Button { path.append(.detail(recipe)) } label: { RecipeCard(recipe: recipe) }
                                 .buttonStyle(.plain)
-                            if recipe.id == store.recipes.first?.id {
-                                card.tutorialTarget(.recipeCard)
-                            } else {
-                                card
-                            }
+                                .background {
+                                    if recipe.id == store.recipes.first?.id {
+                                        Color.clear.tutorialTarget(.recipeCard)
+                                    }
+                                }
                         }
                         .opacity(store.recipesLoading ? 0.5 : 1)
                     }

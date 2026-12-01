@@ -71,9 +71,8 @@ struct FridgeView: View {
         return shown.first?.id
     }
 
-    @ViewBuilder
     private func sticker(_ food: Food, on shelf: FridgeCategory, shelfFoods: [Food]) -> some View {
-        let button = Button { onFood(food) } label: {
+        Button { onFood(food) } label: {
             StickerView(
                 food: food,
                 size: split ? .compact : .regular,
@@ -93,10 +92,13 @@ struct FridgeView: View {
         .onDrop(of: [.text], delegate: ShelfDropDelegate(
             target: food.id, shelf: shelf, shelfFoods: shelfFoods, dragging: $dragging, store: store))
         // The tour points at the food you just added, or else the first food on the top shelf.
-        if food.id == tourFoodId {
-            button.tutorialTarget(.food)
-        } else {
-            button
+        // The marker sits in the background so the sticker itself keeps its identity (food.id).
+        // Wrapping the sticker in if/else, or giving it .id(.food), made the grid lose track of it
+        // when the order changed (e.g. after editing the expiry date) and left a faded copy behind.
+        .background {
+            if food.id == tourFoodId {
+                Color.clear.tutorialTarget(.food)
+            }
         }
     }
 
